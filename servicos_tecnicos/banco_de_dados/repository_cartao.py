@@ -86,12 +86,12 @@ def get_cartao(email_usuario: str, token: str) -> Cartao:
     return padrao.get_cartao(email_usuario, token)
 
 
-def get_credito_by_email(email_usuario: str) -> Cartao:
+def get_credito_by_email(email_usuario: str) -> Optional[Cartao]:
     """Retorna o cartão de crédito do usuário, ou None se não houver."""
     return padrao.get_credito_by_email(email_usuario)
 
 
-def get_debito_by_email(email_usuario: str) -> Cartao:
+def get_debito_by_email(email_usuario: str) -> Optional[Cartao]:
     """Retorna o cartão de débito do usuário, ou None se não houver."""
     return padrao.get_debito_by_email(email_usuario)
 

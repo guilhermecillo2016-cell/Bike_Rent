@@ -1,6 +1,8 @@
 """Gateway de pagamento SIMULADO (RF-12).
 
-Não faz chamada de rede. Corrida e compra de pacote usam o mesmo gateway.
+Não faz chamada de rede. Corrida e compra de pacote usam o mesmo gateway;
+crédito e débito são identificados pelo token recebido, sem lógica específica
+por bandeira ou modalidade neste serviço técnico.
 
 Para testar o fluxo de recusa, use o cartão de teste cujo token é
 `TOKEN_CARTAO_RECUSADO`: toda cobrança nele é RECUSADA. Qualquer outro token
@@ -17,6 +19,8 @@ class GatewayPagamento:
 
     def cobrar(self, token: str, valor: float) -> StatusPagamento:
         """Simula a cobrança de `valor` no cartão identificado por `token`.
+
+        O gateway atende tanto cartões de crédito quanto de débito.
 
         Devolve APROVADO ou RECUSADO; nunca levanta exceção por recusa.
         """
