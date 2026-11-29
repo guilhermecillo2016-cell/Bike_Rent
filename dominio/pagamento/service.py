@@ -6,7 +6,6 @@ cartão (Luhn, validade) e vínculo com o usuário autenticado, delegando
 a tokenização ao serviço técnico correspondente.
 """
 
-import os
 import re
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
@@ -58,7 +57,6 @@ class PagamentoService:
     def __init__(
         self, pagamento_repo=None, cartao_repo=None, locacao_repo=None,
         pacote_repo=None, gateway=None, usuario_repo=None,
-        validade_minutos_pix=None, relogio=None,
     ):
         repos = repositorios()
         self.pagamento_repo = pagamento_repo or repos.pagamento
@@ -67,20 +65,12 @@ class PagamentoService:
         self.pacote_repo = pacote_repo or repos.pacote
         self.gateway = gateway or GatewayPagamento()
         self.usuario_repo = usuario_repo or repos.usuario
-        self.relogio = relogio or datetime.now
-        if validade_minutos_pix is None:
-            validade_minutos_pix = int(os.getenv("PIX_VALIDADE_MINUTOS", "15"))
-        if validade_minutos_pix <= 0:
-            raise ValueError("PIX_VALIDADE_MINUTOS deve ser um inteiro maior que zero")
         self.metodos = {
             metodo.tipo: metodo
             for metodo in (
                 PagamentoCartaoCredito(self.gateway),
                 PagamentoCartaoDebito(self.gateway),
-                PagamentoPix(
-                    validade_minutos=validade_minutos_pix,
-                    relogio=self.relogio,
-                ),
+                PagamentoPix(),
             )
         }
         # Qual cartão cada tipo exige (o PIX não usa cartão).
@@ -101,68 +91,6 @@ class PagamentoService:
  
     def listar_pagamentos(self):
         return self.pagamento_repo.list_all()
-
-    def atualizar_status_pix(self, pagamento, agora=None):
-        """Aplica a expiração preguiçosa de um PIX pendente.
-
-        A transição PENDENTE -> CANCELADO é responsabilidade da entidade
-        Pagamento.verificar_status_pix, conforme o diagrama de classes.
-        """
-        if pagamento.tipo != TipoPagamento.PIX:
-            return pagamento
-        if pagamento.status != StatusPagamento.PENDENTE:
-            return pagamento
-
-        status_anterior = pagamento.status
-        pagamento.verificar_status_pix(agora or self.relogio())
-        if pagamento.status != status_anterior:
-            self._salvar(pagamento)
-        return pagamento
-
-    def confirmar_pix(self, email, pagamento_id):
-        """Confirma PIX simulado de pacote, respeitando dono e validade."""
-        pagamento = self.obter_pagamento(pagamento_id)
-        if pagamento.tipo != TipoPagamento.PIX:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="O pagamento informado não é PIX",
-            )
-
-        pacote = getattr(pagamento, "pacote", None)
-        if pacote is None:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="O PIX informado não está associado a um pacote",
-            )
-
-        # Não revela se o pagamento existe para outro usuário.
-        id_pacote = getattr(pacote, "id", getattr(pacote, "id_pacote", None))
-        pacotes_do_usuario = self.pacote_repo.list_by_email(email)
-        pertence_ao_usuario = any(
-            getattr(p, "id", getattr(p, "id_pacote", None)) == id_pacote
-            for p in pacotes_do_usuario
-        )
-        if not pertence_ao_usuario:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Pagamento não encontrado",
-            )
-
-        self.atualizar_status_pix(pagamento, self.relogio())
-        if pagamento.status != StatusPagamento.PENDENTE:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Pagamento PIX não está pendente ou já expirou",
-            )
-
-        # A entidade controla a transição do pagamento; o serviço ativa o pacote.
-        pagamento.aprovar()
-        pacote.ativar()
-        self._salvar(pagamento)
-        salvar_pacote = getattr(self.pacote_repo, "salvar", None)
-        if salvar_pacote is not None:
-            salvar_pacote(pacote)
-        return pagamento
  
     # --- Cobrança (RF-12, RN-06, RN-07) -------------------------------
     def cobrar_corrida(self, email, valor, locacao_id):
@@ -387,8 +315,3 @@ def listar_cartoes(email_usuario: str) -> list[Cartao]:
 # caso contrário remove e retorna verdadeiro
 def remover_cartao(email_usuario: str, token: str) -> bool:
     return PagamentoService().remover_cartao(email_usuario, token)
-
-
-def confirmar_pix(email: str, pagamento_id: int):
-    """Fachada para a confirmação simulada de um PIX."""
-    return PagamentoService().confirmar_pix(email, pagamento_id)

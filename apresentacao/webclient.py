@@ -30,7 +30,6 @@ from dominio.pacote.schemas import (
     ItemCatalogo,
     PacoteCompradoResponse,
     PacoteResponse,
-    PagamentoPacoteResponse,
 )
 from dominio.pacote import service as pacote_service
 
@@ -206,23 +205,7 @@ def estacoes_proximas_com_vaga(
 def catalogo_pacotes():
     return pacote_service.listar_catalogo()
  
-# Rotas para os pacotes
-
-def _pagamento_pacote_response(pagamento):
-    """Converte a entidade Pagamento para o DTO exposto pelo WebClient."""
-    pagamento_id = getattr(
-        pagamento, "id", getattr(pagamento, "id_pagamento", None)
-    )
-    return PagamentoPacoteResponse(
-        pagamento_id=pagamento_id,
-        valor=pagamento.valor,
-        tipo=pagamento.tipo,
-        pagamento_status=pagamento.status,
-        qr_code_pix=getattr(pagamento, "qr_code_pix", None),
-        expira_em=getattr(pagamento, "expira_em", None),
-    )
-
-
+#Rotas para os pacotes
 @router.post(
     "/pacotes",
     response_model=PacoteCompradoResponse,
@@ -232,39 +215,18 @@ def comprar_pacote(
     dados: CompraPacoteRequest,
     usuario: Usuario = Depends(usuario_service.get_current_user),
 ):
-    pacote, pagamento = pacote_service.comprar_pacote(
-        usuario.email, dados.item_id, dados.metodo
-    )
-    pagamento_id = getattr(
-        pagamento, "id", getattr(pagamento, "id_pagamento", None)
-    )
+    # Pagamento recusado NÃO é erro HTTP: o pacote volta inativo e sem saldo,
+    # com pagamento_status="RECUSADO".
+    pacote, pagamento = pacote_service.comprar_pacote(usuario.email, dados.item_id)
     return PacoteCompradoResponse(
         pacote=PacoteResponse.model_validate(pacote),
-        pagamento_id=pagamento_id,
         pagamento_status=pagamento.status,
-        valor=pagamento.valor,
-        qr_code_pix=getattr(pagamento, "qr_code_pix", None),
-        expira_em=getattr(pagamento, "expira_em", None),
     )
-
-
+ 
+ 
 @router.get("/pacotes", response_model=list[PacoteResponse])
 def meus_pacotes(usuario: Usuario = Depends(usuario_service.get_current_user)):
-    return pacote_service.listar_pacotes_com_status(usuario.email)
-
-
-@router.get(
-    "/pacotes/{pacote_id}/pagamento",
-    response_model=PagamentoPacoteResponse,
-)
-def pagamento_do_pacote(
-    pacote_id: int,
-    usuario: Usuario = Depends(usuario_service.get_current_user),
-):
-    pagamento = pacote_service.obter_pagamento_do_pacote(
-        usuario.email, pacote_id
-    )
-    return _pagamento_pacote_response(pagamento)
+    return pacote_service.listar_pacotes(usuario.email)
 
 
 #Comprovantes

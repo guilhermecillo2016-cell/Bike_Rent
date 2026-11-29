@@ -1,21 +1,24 @@
-"""Regras do pacote de minutos (RF-10, RN-04, RN-05 e RN-07).
+"""Regras do pacote de minutos (RF-10, RN-04, RN-05).
 
-O pacote é criado inativo. Cartão aprovado ativa imediatamente; PIX fica
-pendente e só ativa após confirmação. Pacotes vencidos/zerados são atualizados
-sob demanda, assim como o vencimento de pagamentos PIX pendentes.
+- Compra por cartão: o pacote nasce INATIVO e SEM saldo; só se o pagamento for
+  APROVADO ele é ativado e o saldo creditado (RF-10).
+- Pacote vencido ou zerado deixa de contar (ativo=False), atualizado de forma
+  "preguiçosa" sempre que o pacote é lido.
+- `abater_minutos` consome primeiro o pacote que vence antes e devolve quantos
+  minutos conseguiu abater; o restante é cobrado no cartão pela [B5] (RN-05).
 """
 
 from datetime import datetime, timedelta
 
 from fastapi import HTTPException, status
 
-from dominio.pacote.schemas import ItemCatalogo, PacoteResponse
+from dominio.pacote.schemas import ItemCatalogo
 from dominio.pagamento.service import PagamentoService
 from dominio.usuario import service as usuario_service
 from servicos_tecnicos.banco_de_dados.fabrica import repositorios
-from servicos_tecnicos.banco_de_dados.enums import StatusPagamento, TipoPagamento
+from servicos_tecnicos.banco_de_dados.enums import StatusPagamento
 
-
+# Catálogo fixo. Preços e validades são valores provisórios: ajuste às regras.
 CATALOGO_PACOTES: tuple[ItemCatalogo, ...] = (
     ItemCatalogo(id=1, minutos=30, preco=15.00, validade_dias=7),
     ItemCatalogo(id=2, minutos=60, preco=27.00, validade_dias=15),
@@ -26,75 +29,46 @@ CATALOGO_PACOTES: tuple[ItemCatalogo, ...] = (
 class PacoteService:
     def __init__(self, pagamento_service, pacote_repo=None, relogio=None):
         self.pagamento_service = pagamento_service
+        # RepositorioPacote (padrão: o da fábrica, em memória)
         self.pacote_repo = pacote_repo or repositorios().pacote
-        self.relogio = relogio or datetime.now
+        self.relogio = relogio or datetime.now  # injetável para testar validade
 
+    # --- Catálogo e compra --------------------------------------------
     def listar_catalogo(self):
         return list(CATALOGO_PACOTES)
 
-    def comprar_pacote(
-        self,
-        email,
-        item_id,
-        tipo=TipoPagamento.CARTAO_CREDITO,
-    ):
-        """Cria um pacote e cobra usando a estratégia solicitada.
-
-        Cartão aprovado ativa na hora. PIX permanece PENDENTE, com pacote
-        inativo, até o endpoint simulado confirmar o pagamento.
-        """
+    def comprar_pacote(self, email, item_id):
+        """Devolve (pacote, pagamento). Recusa NÃO lança exceção: o pacote fica
+        inativo e sem saldo, e o pagamento volta com status RECUSADO."""
         item = self._obter_item(item_id)
-        tipo = self._normalizar_tipo_pagamento(tipo)
-        usuario = usuario_service.obter_usuario(email)
+        self.pagamento_service.exigir_cartao_credito(email)  # RN-06, antes de criar
 
+        usuario = usuario_service.obter_usuario(email)
         validade = self.relogio() + timedelta(days=item.validade_dias)
         pacote = self.pacote_repo.create(usuario, item.minutos, validade)
 
-        pagamento = self.pagamento_service.cobrar_pacote(
-            email, item.preco, pacote.id, tipo=tipo
-        )
+        pagamento = self.pagamento_service.cobrar_pacote(email, item.preco, pacote.id)
         if pagamento.status == StatusPagamento.APROVADO:
             pacote.ativar()
             self._salvar(pacote)
-
         return pacote, pagamento
 
     def listar_pacotes(self, email):
         pacotes = self.pacote_repo.list_by_email(email)
         for pacote in pacotes:
             self._atualizar_situacao(pacote)
-            pagamento = self._ultimo_pagamento_do_pacote(pacote)
-            if pagamento is not None:
-                self._atualizar_status_pagamento(pagamento)
         return pacotes
-
-    def listar_pacotes_com_status(self, email):
-        """Projeção de leitura usada pelo WebClient, incluindo o status do pagamento."""
-        resultado = []
-        for pacote in self.listar_pacotes(email):
-            pagamento = self._ultimo_pagamento_do_pacote(pacote)
-            status_pagamento = pagamento.status if pagamento is not None else None
-            dto = PacoteResponse.model_validate(pacote)
-            resultado.append(dto.model_copy(update={"pagamento_status": status_pagamento}))
-        return resultado
-
-    def obter_pagamento_do_pacote(self, email, pacote_id):
-        """Retorna o pagamento do pacote somente se o pacote pertencer ao usuário."""
-        pacote = self._obter_pacote_do_usuario(email, pacote_id)
-        pagamento = self._ultimo_pagamento_do_pacote(pacote)
-        if pagamento is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Pagamento do pacote não encontrado",
-            )
-        self._atualizar_status_pagamento(pagamento)
-        return pagamento
 
     # --- Contratos para a locação ([B4]/[B5]) -------------------------
     def saldo_minutos(self, email) -> int:
+        """Soma `minutos_restantes` dos pacotes ativos e dentro da validade."""
         return sum(p.minutos_restantes for p in self._pacotes_validos(email))
 
     def abater_minutos(self, email, minutos) -> int:
+        """Consome minutos dos pacotes válidos, o que vence primeiro antes.
+
+        Devolve quantos minutos conseguiu abater (pode ser menos que o pedido).
+        """
         if minutos < 0:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -106,7 +80,7 @@ class PacoteService:
         ):
             if restante == 0:
                 break
-            restante -= pacote.consumir(restante, self.relogio())
+            restante -= pacote.consumir(restante, self.relogio())  # zerou -> ativo=False
             self._salvar(pacote)
         return minutos - restante
 
@@ -121,83 +95,16 @@ class PacoteService:
             detail="Item do catálogo não encontrado",
         )
 
-    @staticmethod
-    def _normalizar_tipo_pagamento(tipo):
-        if isinstance(tipo, TipoPagamento):
-            resultado = tipo
-        else:
-            try:
-                resultado = TipoPagamento(str(tipo).strip().upper())
-            except ValueError:
-                resultado = None
-        if resultado not in {
-            TipoPagamento.CARTAO_CREDITO,
-            TipoPagamento.CARTAO_DEBITO,
-            TipoPagamento.PIX,
-        }:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Método inválido. Use CARTAO_CREDITO, CARTAO_DEBITO ou PIX",
-            )
-        return resultado
-
-    def _obter_pacote_do_usuario(self, email, pacote_id):
-        # list_by_email é o contrato de repositório já utilizado pelo serviço.
-        for pacote in self.pacote_repo.list_by_email(email):
-            if self._id_pacote(pacote) == pacote_id:
-                return pacote
-        # 404 também evita revelar a existência de pacote de outro usuário.
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Pacote não encontrado",
-        )
-
-    @staticmethod
-    def _id_pacote(pacote):
-        if pacote is None:
-            return None
-        return getattr(pacote, "id", getattr(pacote, "id_pacote", None))
-
-    def _ultimo_pagamento_do_pacote(self, pacote):
-        listar = getattr(self.pagamento_service, "listar_pagamentos", None)
-        pagamentos = listar() if listar is not None else []
-        id_pacote = self._id_pacote(pacote)
-        associados = [
-            pagamento
-            for pagamento in pagamentos
-            if getattr(pagamento, "pacote_id", None) == id_pacote
-            or self._id_pacote(getattr(pagamento, "pacote", None)) == id_pacote
-        ]
-        if not associados:
-            # O diagrama também modela PacoteMinutos.pagamentos; usa essa
-            # associação quando o repositório não expõe o pagamento em list_all.
-            associados = list(getattr(pacote, "pagamentos", []) or [])
-        if not associados:
-            return None
-        return max(
-            associados,
-            key=lambda pagamento: getattr(
-                pagamento, "id", getattr(pagamento, "id_pagamento", 0)
-            ),
-        )
-
-    def _atualizar_status_pagamento(self, pagamento):
-        atualizar = getattr(self.pagamento_service, "atualizar_status_pix", None)
-        if atualizar is not None:
-            atualizar(pagamento, self.relogio())
-        elif (
-            getattr(pagamento, "tipo", None) == TipoPagamento.PIX
-            and pagamento.status == StatusPagamento.PENDENTE
-        ):
-            pagamento.verificar_status_pix(self.relogio())
-
     def _atualizar_situacao(self, pacote):
+        """Pacote ativo que venceu ou zerou passa a ativo=False."""
         antes = pacote.ativo
         pacote.atualizar_situacao(self.relogio())
         if pacote.ativo != antes:
             self._salvar(pacote)
 
     def _salvar(self, pacote):
+        """Grava a mudança no repositório ([A13]). Dublês de teste antigos,
+        sem `salvar`, guardam por referência e não precisam dela."""
         salvar = getattr(self.pacote_repo, "salvar", None)
         if salvar is not None:
             salvar(pacote)
@@ -206,13 +113,14 @@ class PacoteService:
         pacotes = self.pacote_repo.list_by_email(email)
         for pacote in pacotes:
             self._atualizar_situacao(pacote)
-            pagamento = self._ultimo_pagamento_do_pacote(pacote)
-            if pagamento is not None:
-                self._atualizar_status_pagamento(pagamento)
         return [p for p in pacotes if p.ativo]
 
 
-# Fachada em nível de módulo, preservando o padrão já usado pelo projeto.
+# ----------------------------------------------------------------------
+# API em nível de módulo, no padrão dos demais services do projeto:
+#   from dominio.pacote import service as pacote_service
+#   pacote_service.saldo_minutos(email)
+# ----------------------------------------------------------------------
 def _servico() -> PacoteService:
     return PacoteService(PagamentoService())
 
@@ -221,20 +129,12 @@ def listar_catalogo():
     return _servico().listar_catalogo()
 
 
-def comprar_pacote(email, item_id, tipo=TipoPagamento.CARTAO_CREDITO):
-    return _servico().comprar_pacote(email, item_id, tipo)
+def comprar_pacote(email, item_id):
+    return _servico().comprar_pacote(email, item_id)
 
 
 def listar_pacotes(email):
     return _servico().listar_pacotes(email)
-
-
-def listar_pacotes_com_status(email):
-    return _servico().listar_pacotes_com_status(email)
-
-
-def obter_pagamento_do_pacote(email, pacote_id):
-    return _servico().obter_pagamento_do_pacote(email, pacote_id)
 
 
 def saldo_minutos(email) -> int:
