@@ -68,10 +68,15 @@ class PagamentoService:
         self.metodos = {
             metodo.tipo: metodo
             for metodo in (
-                PagamentoCartaoCredito(self.cartao_repo, self.gateway),
-                PagamentoCartaoDebito(self.cartao_repo, self.gateway),
+                PagamentoCartaoCredito(self.gateway),
+                PagamentoCartaoDebito(self.gateway),
                 PagamentoPix(),
             )
+        }
+        # Qual cartão cada tipo exige (o PIX não usa cartão).
+        self._cartao_do_tipo = {
+            TipoPagamento.CARTAO_CREDITO: self.exigir_cartao_credito,
+            TipoPagamento.CARTAO_DEBITO: self.exigir_cartao_debito,
         }
  
     # --- Consultas ----------------------------------------------------
@@ -140,9 +145,9 @@ class PagamentoService:
         self._validar_destino(locacao, pacote)
         self._validar_valor(valor)
         metodo = self._metodo_de(tipo)
-        # Cada estratégia prepara sua forma de pagamento. Cartões localizam
-        # o cartão correto; métodos sem cartão (PIX) retornam None.
-        token = metodo.obter_token_cartao(email)
+        # Cartão do tipo certo (400 se faltar); o PIX não usa cartão.
+        buscar_cartao = self._cartao_do_tipo.get(tipo)
+        token = buscar_cartao(email).token if buscar_cartao else None
         # O pagamento nasce PENDENTE; o status final vem da estratégia.
         pagamento = self.pagamento_repo.create(
             valor=valor,

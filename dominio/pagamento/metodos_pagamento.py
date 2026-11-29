@@ -1,26 +1,26 @@
 """
-Estratégias para as formas de pagamento (RF-12, RN-07).
+dominio/pagamento/metodos_pagamento.py
+----------------------------------------
+Padrão Strategy para a forma de pagamento (RF-12, RN-07). Cada estratégia sabe
+processar um Pagamento do seu TipoPagamento e devolve o StatusPagamento
+resultante; o PagamentoService escolhe a estratégia por um dicionário
+TipoPagamento -> MetodoPagamento, sem if por tipo.
 
-Cada estratégia sabe preparar e processar um pagamento do seu TipoPagamento.
-O resultado pode ser imediato (APROVADO/RECUSADO) ou assíncrono (PENDENTE),
-como no PIX.
+    MetodoPagamento (interface)
+      |-- PagamentoCartaoCredito   cobra no gateway; resposta na hora
+      |-- PagamentoCartaoDebito    cobra no gateway; resposta na hora
+      `-- PagamentoPix             gera o código "copia e cola"; fica PENDENTE
 
-    MetodoPagamento (ABC)
-      |-- PagamentoCartaoCredito   localiza o crédito e cobra no gateway
-      |-- PagamentoCartaoDebito    localiza o débito e cobra no gateway
-      `-- PagamentoPix             gera o código "copia e cola" e fica PENDENTE
-
-A estratégia não altera o status do pagamento: devolve o resultado e quem
-chama aplica a transição. O gateway é injetado e só precisa implementar
-`cobrar(token, valor)`.
+A estratégia NÃO altera o status do pagamento: devolve o resultado e quem
+chama aplica a transição. O gateway entra por injeção (qualquer objeto com
+`cobrar(token, valor)`), então este módulo não conhece repositórios nem a
+implementação do gateway.
 """
 
 import uuid
 from abc import ABC, abstractmethod
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Callable, ClassVar, Optional, Protocol
-
-from fastapi import HTTPException, status
 
 from servicos_tecnicos.banco_de_dados.enums import StatusPagamento, TipoPagamento
 
@@ -30,34 +30,24 @@ if TYPE_CHECKING:
 
 
 class GatewayCobranca(Protocol):
-    """Contrato mínimo exigido pelas estratégias de cartão."""
+    """O que as estratégias de cartão exigem de um gateway de pagamento."""
 
     def cobrar(self, token: str, valor: float) -> StatusPagamento: ...
 
 
 class MetodoPagamento(ABC):
-    """Interface comum das estratégias de pagamento.
-
-    `obter_token_cartao` é uma etapa de preparação. Por padrão, não há cartão
-    (caso do PIX). As estratégias de cartão sobrescrevem esse método para
-    localizar o cartão do tipo correto do usuário.
-    """
+    """Interface da estratégia. `tipo` diz a qual TipoPagamento ela atende."""
 
     tipo: ClassVar[TipoPagamento]
-
-    def obter_token_cartao(self, email_usuario: str) -> Optional[str]:
-        """Prepara o pagamento; retorna None para métodos sem cartão."""
-        return None
 
     @abstractmethod
     def processar(
         self, pagamento: "Pagamento", usuario: Optional["Usuario"]
     ) -> StatusPagamento:
-        """Processa e retorna APROVADO, RECUSADO ou PENDENTE.
-
-        O contrato aceita PENDENTE para métodos assíncronos, cuja confirmação
-        ocorre posteriormente (por exemplo, o PIX).
-        """
+        """Processa o pagamento e devolve o status resultante: APROVADO ou
+        RECUSADO quando a resposta é imediata (cartão), PENDENTE quando depende
+        de confirmação posterior (PIX). `usuario` é o dono do pagamento; pode
+        ser None só se o service for chamado direto com um e-mail sem cadastro."""
 
     def _conferir_tipo(self, pagamento: "Pagamento") -> None:
         if pagamento.tipo != self.tipo:
@@ -67,26 +57,20 @@ class MetodoPagamento(ABC):
 
 
 class _PagamentoCartao(MetodoPagamento):
-    """Comportamento compartilhado pelas estratégias de crédito e débito."""
+    """Parte comum do crédito e do débito: cobra no gateway o token do cartão
+    que o service já colocou em `pagamento.token_cartao`.
 
-    mensagem_cartao_ausente: ClassVar[str]
+    «abstract» (Padrao-Strategy): `tipo` é abstrato; crédito e débito o
+    definem como atributo de classe, então `_PagamentoCartao(gateway)`
+    levanta TypeError ([A25])."""
 
-    def __init__(self, cartao_repo, gateway: GatewayCobranca):
-        self.cartao_repo = cartao_repo
-        self.gateway = gateway
-
+    @property
     @abstractmethod
-    def _buscar_cartao(self, email_usuario: str):
-        """Busca o cartão específico desta estratégia."""
+    def tipo(self) -> TipoPagamento:
+        """CARTAO_CREDITO ou CARTAO_DEBITO, definido pela subclasse."""
 
-    def obter_token_cartao(self, email_usuario: str) -> str:
-        cartao = self._buscar_cartao(email_usuario)
-        if cartao is None:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=self.mensagem_cartao_ausente,
-            )
-        return cartao.token
+    def __init__(self, gateway: GatewayCobranca):
+        self.gateway = gateway
 
     def processar(
         self, pagamento: "Pagamento", usuario: Optional["Usuario"]
@@ -97,26 +81,17 @@ class _PagamentoCartao(MetodoPagamento):
 
 class PagamentoCartaoCredito(_PagamentoCartao):
     tipo = TipoPagamento.CARTAO_CREDITO
-    mensagem_cartao_ausente = "Usuário não possui cartão de crédito cadastrado"
-
-    def _buscar_cartao(self, email_usuario: str):
-        return self.cartao_repo.get_credito_by_email(email_usuario)
 
 
 class PagamentoCartaoDebito(_PagamentoCartao):
     tipo = TipoPagamento.CARTAO_DEBITO
-    mensagem_cartao_ausente = "Usuário não possui cartão de débito cadastrado"
-
-    def _buscar_cartao(self, email_usuario: str):
-        return self.cartao_repo.get_debito_by_email(email_usuario)
 
 
 class PagamentoPix(MetodoPagamento):
-    """PIX simulado: gera o código e deixa o pagamento PENDENTE.
-
-    A confirmação e o cancelamento por vencimento (`verificar_status_pix`)
-    são tratados à parte, na [C13].
-    """
+    """PIX simulado: gera o código "copia e cola", define a validade
+    (`pagamento.expira_em`) e deixa o pagamento PENDENTE. A confirmação e o
+    cancelamento por vencimento (`verificar_status_pix`) são tratados à parte
+    (issue [C13])."""
 
     tipo = TipoPagamento.PIX
 
