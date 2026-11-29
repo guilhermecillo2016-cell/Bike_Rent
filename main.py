@@ -22,7 +22,7 @@ load_dotenv()
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from servicos_tecnicos.exceptions import registrar_exception_handlers
-from apresentacao import webclient, adminweb, iot
+from apresentacao import webclient, adminweb, iot, pix
 
 app = FastAPI(title="Rota — Bike Sharing API")
 registrar_exception_handlers(app)
@@ -30,6 +30,7 @@ registrar_exception_handlers(app)
 app.include_router(webclient.router)
 app.include_router(adminweb.router)
 app.include_router(iot.router)
+app.include_router(pix.router)
 
 FRONTEND_DIR = Path(__file__).parent / "apresentacao" / "frontend"
 app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
