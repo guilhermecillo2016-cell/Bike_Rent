@@ -11,7 +11,7 @@
       href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="style.css?v=3" />
+    <link rel="stylesheet" href="style.css?v=4" />
   </head>
   <body>
     <!-- =============================================================
@@ -344,9 +344,51 @@
             <h2>Pacotes de minutos</h2>
             <p class="sub">Compre minutos antes e use primeiro o pacote; só o que passar dele é cobrado no cartão.</p>
             <div class="saldo-destaque"><b id="saldo-pacotes">0</b><span>minutos disponíveis</span></div>
+            <div class="field" style="margin-top:16px; max-width:360px">
+              <label for="pacote-metodo">Forma de pagamento</label>
+              <select id="pacote-metodo">
+                <option value="CARTAO_CREDITO" selected>Cartão de crédito</option>
+                <option value="CARTAO_DEBITO">Cartão de débito</option>
+                <option value="PIX">PIX</option>
+              </select>
+              <small>Para crédito ou débito, vincule um cartão do mesmo tipo. O PIX fica pendente até a confirmação.</small>
+            </div>
+            <div id="pacote-metodo-aviso" class="aviso info" hidden aria-live="polite"></div>
             <div class="grade col3" id="catalogo-pacotes" style="margin-top:16px"></div>
             <div class="msg" id="pacote-msg" aria-live="polite"></div>
-            <p class="sub" style="margin-top:12px">O pagamento por PIX chega na próxima versão; por enquanto a compra é no cartão de crédito.</p>
+
+            <section class="pix-pagamento" id="pix-pagamento" hidden aria-live="polite">
+              <div class="pix-cabecalho">
+                <div>
+                  <h3 id="pix-titulo">Pagamento via PIX</h3>
+                  <p class="sub" id="pix-descricao">Escaneie o QR Code ou copie o código para pagar.</p>
+                </div>
+                <span class="selo warn" id="pix-status">Pendente</span>
+              </div>
+              <div class="pix-conteudo">
+                <div class="pix-qr" id="pix-qr" role="img" aria-label="QR Code do pagamento PIX">
+                  <span class="opcional">Gerando QR Code…</span>
+                </div>
+                <div class="pix-detalhes">
+                  <div><small>Valor</small><strong id="pix-valor">—</strong></div>
+                  <div><small>Tempo restante</small><strong class="pix-contagem" id="pix-contagem">15:00</strong></div>
+                  <div><small>Válido até</small><strong id="pix-expira">—</strong></div>
+                </div>
+              </div>
+              <div class="field pix-codigo-field">
+                <label for="pix-codigo">PIX copia e cola</label>
+                <textarea id="pix-codigo" class="mono" rows="3" readonly></textarea>
+                <button class="btn secondary" id="btn-pix-copiar" type="button">Copiar código</button>
+              </div>
+              <div class="pix-acoes" id="pix-acoes-pendente">
+                <button class="btn" id="btn-pix-simular" type="button">Simular pagamento (demonstração)</button>
+              </div>
+              <div class="aviso" id="pix-resultado" hidden aria-live="polite"></div>
+              <div class="pix-acoes" id="pix-acoes-final" hidden>
+                <button class="btn" id="btn-pix-repetir" type="button">Tentar novamente</button>
+              </div>
+            </section>
+
             <h3 style="font-size:1rem; margin:20px 0 10px">Meus pacotes</h3>
             <div id="meus-pacotes"></div>
             <div class="vazio" id="pacotes-vazio" hidden>Você ainda não comprou nenhum pacote.</div>
@@ -370,8 +412,8 @@
       </main>
     </div>
 
-    <script src="js/util.js?v=3"></script>
-    <script src="js/app.js?v=3"></script>
-    <script src="js/ciclista.js?v=3"></script>
+    <script src="js/util.js?v=4"></script>
+    <script src="js/app.js?v=4"></script>
+    <script src="js/ciclista.js?v=4"></script>
   </body>
 </html>

@@ -18,10 +18,19 @@
     pos: null, // { lat, lng } quando o ciclista toca em "Perto de mim"
     selecionada: null,
     cartoes: [],
+    catalogoPacotes: [],
     corrida: null, // última resposta de /locacoes/ativa
     visao: null, // tela atual da aba Pedalar
   };
-  const timers = { cronometro: 0, corrida: 0, estacoes: 0 };
+  const timers = {
+    cronometro: 0,
+    corrida: 0,
+    estacoes: 0,
+    pixConsulta: 0,
+    pixContagem: 0,
+  };
+  let pixAtual = null;
+  let qrCodeScript = null;
 
   // ==================================================================
   // Entrada: abas de login/cadastro, máscaras e sessão
@@ -147,6 +156,7 @@
     pararCorrida();
     clearInterval(timers.estacoes);
     timers.estacoes = 0;
+    pararAcompanhamentoPix();
   }
 
   // ==================================================================
@@ -910,7 +920,7 @@
   $("btn-ver-estacoes").addEventListener("click", () => abas.selecionar("estacoes"));
 
   // ==================================================================
-  // PAGAMENTOS (cartões e pacotes de minutos)
+  // PAGAMENTOS (cartões, pacotes e PIX)
   // ==================================================================
   async function carregarCartoes() {
     const r = await api.get("/webclient/pagamentos");
@@ -986,26 +996,71 @@
     await carregarCartoes();
   });
 
-  // ---------- Pacotes ----------
+  // ---------- Compra e apresentação de pacotes ----------
   function pacoteVigente(p, agora) {
     return p.ativo && new Date(p.data_validade).getTime() > agora;
   }
 
-  /** ativo | esgotado | vencido | recusado (compra não aprovada). */
   function estadoPacote(p, agora) {
+    // O status do pagamento vem da API; não se deve chamar um PIX pendente
+    // ou cancelado de simplesmente "recusado" por o pacote estar inativo.
+    if (p.pagamento_status === "PENDENTE") return "pendente";
+    if (p.pagamento_status === "RECUSADO") return "recusado";
+    if (p.pagamento_status === "CANCELADO") return "cancelado";
     if (pacoteVigente(p, agora)) return "ativo";
     if (new Date(p.data_validade).getTime() <= agora) return "vencido";
     return p.minutos_restantes <= 0 ? "esgotado" : "recusado";
   }
 
   const SELO_PACOTE = {
-    ativo: () => selo("DISPONIVEL", "Ativo"),
-    esgotado: () => selo("PENDENTE", "Esgotado"),
+    ativo: () => selo("APROVADO", "Ativo"),
+    pendente: () => selo("PENDENTE", "Aguardando pagamento"),
+    esgotado: () => selo("BLOQUEADA", "Esgotado"),
     vencido: () => selo("BLOQUEADA", "Vencido"),
-    recusado: () => selo("BLOQUEADA", "Pagamento recusado"),
+    recusado: () => selo("RECUSADO", "Pagamento recusado"),
+    cancelado: () => selo("CANCELADO", "Pagamento cancelado"),
   };
 
+  function tipoCartaoExiste(metodo) {
+    const procurado = metodo === "CARTAO_CREDITO" ? "CREDITO" : "DEBITO";
+    return estado.cartoes.some((cartao) => {
+      const tipo = String(cartao.tipo || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toUpperCase()
+        .replace("CARTAO_", "");
+      return tipo === procurado;
+    });
+  }
+
+  function mostrarAtalhoCadastro(metodo) {
+    const credito = metodo === "CARTAO_CREDITO";
+    const tipoLabel = credito ? "crédito" : "débito";
+    const aviso = limpar($("pacote-metodo-aviso"));
+    aviso.hidden = false;
+    aviso.className = "aviso info";
+    aviso.append(
+      el("p", { text: `Você ainda não tem um cartão de ${tipoLabel} vinculado. Cadastre um cartão desse tipo para continuar.` }),
+      el("button", {
+        class: "btn pequeno",
+        type: "button",
+        text: `Cadastrar cartão de ${tipoLabel}`,
+        onclick: () => {
+          $("cartao-tipo").value = credito ? "credito" : "debito";
+          $("form-cartao").scrollIntoView({ behavior: "smooth", block: "center" });
+          $("cartao-numero").focus({ preventScroll: true });
+        },
+      }),
+    );
+  }
+
+  $("pacote-metodo").addEventListener("change", () => {
+    $("pacote-metodo-aviso").hidden = true;
+    limpar($("pacote-metodo-aviso"));
+  });
+
   function renderCatalogo(itens) {
+    estado.catalogoPacotes = itens || [];
     const grade = limpar($("catalogo-pacotes"));
     for (const item of itens) {
       const botao = el("button", { class: "btn pequeno", type: "button", text: "Comprar" });
@@ -1036,28 +1091,35 @@
       const ativo = situacao === "ativo";
       const restante = p.minutos_totais ? Math.max(0, Math.min(100, (p.minutos_restantes / p.minutos_totais) * 100)) : 0;
       const dias = Util.diasRestantes(p.data_validade);
-      lista.append(
-        el(
-          "div",
-          { class: "pacote-meu" },
-          el(
-            "div",
-            { class: "topo" },
-            el("strong", { text: situacao === "recusado" ? `Pacote de ${p.minutos_totais} min` : `${p.minutos_restantes} de ${p.minutos_totais} min` }),
-            SELO_PACOTE[situacao](),
-          ),
-          ativo ? el("div", { class: "barra" }, el("i", { style: `width:${restante}%` })) : null,
-          el("small", {
-            class: "opcional",
-            style: "display:block; margin-top:6px",
-            text: ativo
-              ? `Vence em ${Util.dataCurta(p.data_validade)} (${Util.plural(dias, "dia", "dias")})`
-              : situacao === "recusado"
-                ? "O pagamento não foi aprovado e nenhum minuto foi creditado."
-                : `Validade: ${Util.dataCurta(p.data_validade)}`,
-          }),
-        ),
+      const titulo = ativo ? `${p.minutos_restantes} de ${p.minutos_totais} min` : `Pacote de ${p.minutos_totais} min`;
+      const selos = el(
+        "div",
+        { class: "pacote-selos" },
+        SELO_PACOTE[situacao](),
+        p.pagamento_status ? el("span", { class: "pagamento-status" }, "Pagamento: ", selo(p.pagamento_status)) : null,
       );
+      const detalhes = ativo
+        ? `Vence em ${Util.dataCurta(p.data_validade)} (${Util.plural(dias, "dia", "dias")})`
+        : situacao === "pendente"
+          ? "Aguardando a confirmação do pagamento. Nenhum minuto foi liberado ainda."
+          : situacao === "recusado"
+            ? "O pagamento não foi aprovado e nenhum minuto foi creditado."
+            : situacao === "cancelado"
+              ? "O PIX venceu. O pacote não foi ativado e você pode realizar uma nova compra."
+              : situacao === "esgotado"
+                ? "Todos os minutos deste pacote já foram utilizados."
+                : `Validade: ${Util.dataCurta(p.data_validade)}`;
+      const conteudo = [
+        el("div", { class: "topo" }, el("strong", { text: titulo }), selos),
+        ativo ? el("div", { class: "barra" }, el("i", { style: `width:${restante}%` })) : null,
+        el("small", { class: "opcional pacote-detalhe", text: detalhes }),
+      ];
+      if (situacao === "pendente" && p.pagamento_status === "PENDENTE") {
+        const verPix = el("button", { class: "btn secondary pequeno", type: "button", text: "Ver PIX pendente" });
+        verPix.addEventListener("click", () => abrirPixExistente(p, verPix));
+        conteudo.push(verPix);
+      }
+      lista.append(el("div", { class: "pacote-meu" }, ...conteudo));
     }
   }
 
@@ -1067,23 +1129,265 @@
     if (meus.ok) renderMeusPacotes(meus.data);
   }
 
-  async function comprarPacote(item, botao) {
-    if (!confirm(`Comprar ${item.minutos} minutos por ${Util.moeda(item.preco)} no seu cartão de crédito?`)) return;
-    const msg = $("pacote-msg");
-    limparMsg(msg);
-    botao.disabled = true;
-    botao.textContent = "Comprando...";
-    const r = await api.post("/webclient/pacotes", { item_id: item.id });
-    botao.disabled = false;
-    botao.textContent = "Comprar";
-    if (!r.ok) return mostrarMsg(msg, Util.erroTexto(r.data, "Não foi possível comprar o pacote."), "error");
-    if (r.data.pagamento_status === "APROVADO") {
-      mostrarMsg(msg, `Pacote de ${item.minutos} minutos comprado. Os minutos já estão disponíveis.`, "success");
-    } else {
-      mostrarMsg(msg, "Pagamento recusado. Nenhum minuto foi creditado.", "error");
-    }
-    await carregarPacotes();
+  function pararAcompanhamentoPix() {
+    clearTimeout(timers.pixConsulta);
+    clearInterval(timers.pixContagem);
+    timers.pixConsulta = 0;
+    timers.pixContagem = 0;
   }
+
+  function atualizarContagemPix() {
+    if (!pixAtual || pixAtual.pagamento_status !== "PENDENTE") return;
+    const segundos = Util.segundosRestantes(pixAtual.expira_em);
+    $("pix-contagem").textContent = segundos > 0 ? Util.contagemRegressiva(pixAtual.expira_em) : "Verificando pagamento…";
+  }
+
+  async function carregarQrCodeGenerator() {
+    if (typeof window.qrcode === "function") return;
+
+    // Algumas versões de app.js já expõem o carregador sob demanda. Use-o
+    // quando disponível e mantenha um fallback isolado para esta tela.
+    const carregador = App.bibliotecas && (App.bibliotecas.qrcodeGenerator || App.bibliotecas.qrcode);
+    if (typeof carregador === "function") {
+      try {
+        await carregador();
+        if (typeof window.qrcode === "function") return;
+      } catch (_) {
+        // Tenta o carregamento isolado abaixo antes de desistir do QR Code.
+      }
+    }
+
+    if (!qrCodeScript) {
+      qrCodeScript = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js";
+        script.async = true;
+        script.onload = () => typeof window.qrcode === "function" ? resolve() : reject(new Error("Biblioteca QR Code não inicializada."));
+        script.onerror = () => reject(new Error("Não foi possível carregar a biblioteca de QR Code."));
+        document.head.append(script);
+      });
+    }
+    try {
+      await qrCodeScript;
+    } catch (erro) {
+      qrCodeScript = null; // Permite tentar novamente se a conexão falhar.
+      throw erro;
+    }
+  }
+
+  async function desenharQrPix(codigo) {
+    const alvo = limpar($("pix-qr"));
+    try {
+      await carregarQrCodeGenerator();
+      const qr = window.qrcode(0, "M");
+      qr.addData(codigo);
+      qr.make();
+      const imagem = document.createElement("img");
+      imagem.alt = "QR Code para pagamento do pacote";
+      imagem.src = qr.createDataURL(6, 4);
+      alvo.append(imagem);
+    } catch (erro) {
+      alvo.append(el("span", { class: "opcional", text: "Não foi possível gerar o QR Code agora. Use o código copia e cola abaixo." }));
+      console.error(erro);
+    }
+  }
+
+  function atualizarPainelPix(pagamento) {
+    pixAtual.pagamento_id = pagamento.pagamento_id || pixAtual.pagamento_id;
+    pixAtual.pagamento_status = pagamento.pagamento_status;
+    pixAtual.valor = pagamento.valor;
+    pixAtual.qr_code_pix = pagamento.qr_code_pix || pixAtual.qr_code_pix;
+    pixAtual.expira_em = pagamento.expira_em || pixAtual.expira_em;
+
+    const status = pixAtual.pagamento_status;
+    const pendente = status === "PENDENTE";
+    const statusEl = $("pix-status");
+    statusEl.textContent = Util.rotuloStatus(status);
+    statusEl.className = `selo ${Util.tomDoStatus(status)}`;
+    $("pix-valor").textContent = Util.moeda(pixAtual.valor);
+    $("pix-expira").textContent = Util.dataHora(pixAtual.expira_em);
+    $("pix-codigo").value = pixAtual.qr_code_pix || "";
+    $("pix-acoes-pendente").hidden = !pendente;
+    $("pix-codigo").parentElement.hidden = !pendente;
+    $("pix-resultado").hidden = pendente;
+    $("pix-acoes-final").hidden = pendente || status === "APROVADO";
+    $("pix-titulo").textContent = status === "APROVADO" ? "Pacote ativado" : status === "CANCELADO" ? "Pagamento cancelado" : "Pagamento via PIX";
+    $("pix-descricao").textContent = status === "APROVADO"
+      ? "Pagamento confirmado. Seus minutos já estão disponíveis."
+      : status === "CANCELADO"
+        ? "O prazo terminou sem confirmação. Nenhum minuto foi creditado."
+        : "Escaneie o QR Code ou copie o código para pagar.";
+
+    const resultado = $("pix-resultado");
+    if (!pendente) {
+      resultado.hidden = false;
+      resultado.className = status === "APROVADO" ? "aviso ok" : "aviso erro";
+      resultado.textContent = status === "APROVADO"
+        ? "Pacote ativado. Seus minutos já estão disponíveis para uso."
+        : status === "CANCELADO"
+          ? "Pagamento cancelado. Você pode tentar novamente com qualquer forma de pagamento."
+          : "Pagamento recusado. Nenhum minuto foi creditado; você pode tentar novamente.";
+      if (status !== "APROVADO") $("pix-acoes-final").hidden = false;
+      clearInterval(timers.pixContagem);
+      timers.pixContagem = 0;
+      $("pix-contagem").textContent = status === "CANCELADO" ? "Expirado" : "—";
+    } else {
+      resultado.hidden = true;
+      $("pix-contagem").textContent = Util.contagemRegressiva(pixAtual.expira_em);
+    }
+  }
+
+  function agendarConsultaPix() {
+    clearTimeout(timers.pixConsulta);
+    if (!pixAtual || pixAtual.pagamento_status !== "PENDENTE") return;
+    timers.pixConsulta = setTimeout(async () => {
+      await consultarStatusPix();
+      agendarConsultaPix();
+    }, 3000);
+  }
+
+  async function consultarStatusPix() {
+    if (!pixAtual || pixAtual.pagamento_status !== "PENDENTE") return;
+    const r = await api.get(`/webclient/pacotes/${pixAtual.pacote_id}/pagamento`);
+    if (!r.ok) {
+      if (r.status !== 0) toast(Util.erroTexto(r.data, "Não foi possível consultar o pagamento PIX."), "error");
+      return;
+    }
+    const statusAnterior = pixAtual.pagamento_status;
+    atualizarPainelPix(r.data);
+    if (statusAnterior === "PENDENTE" && r.data.pagamento_status !== "PENDENTE") {
+      await carregarPacotes();
+      toast(r.data.pagamento_status === "APROVADO" ? "Pacote ativado." : "Pagamento cancelado.", r.data.pagamento_status === "APROVADO" ? "success" : "error");
+    }
+  }
+
+  async function abrirPainelPix(pagamento, pacoteId, item) {
+    pararAcompanhamentoPix();
+    pixAtual = {
+      pacote_id: pacoteId,
+      item: item || null,
+      pagamento_id: pagamento.pagamento_id,
+      pagamento_status: pagamento.pagamento_status,
+      valor: pagamento.valor,
+      qr_code_pix: pagamento.qr_code_pix,
+      expira_em: pagamento.expira_em,
+    };
+    $("pix-pagamento").hidden = false;
+    atualizarPainelPix(pagamento);
+    if (pixAtual.qr_code_pix && pixAtual.pagamento_status === "PENDENTE") {
+      desenharQrPix(pixAtual.qr_code_pix);
+    } else {
+      limpar($("pix-qr"));
+    }
+    if (pixAtual.pagamento_status === "PENDENTE") {
+      atualizarContagemPix();
+      timers.pixContagem = setInterval(atualizarContagemPix, 1000);
+      agendarConsultaPix();
+    } else {
+      await carregarPacotes();
+    }
+    $("pix-pagamento").scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  async function abrirPixExistente(pacote, botao) {
+    if (botao) botao.disabled = true;
+    const r = await api.get(`/webclient/pacotes/${pacote.id}/pagamento`);
+    if (botao) botao.disabled = false;
+    if (!r.ok) return toast(Util.erroTexto(r.data, "Não foi possível recuperar o pagamento."), "error");
+    const item = estado.catalogoPacotes.find((oferta) => oferta.minutos === pacote.minutos_totais) || null;
+    await abrirPainelPix(r.data, pacote.id, item);
+  }
+
+  async function comprarPacote(item, botao) {
+    const metodo = $("pacote-metodo").value;
+    limparMsg($("pacote-msg"));
+    $("pacote-metodo-aviso").hidden = true;
+    limpar($("pacote-metodo-aviso"));
+
+    if (metodo !== "PIX" && !tipoCartaoExiste(metodo)) {
+      mostrarAtalhoCadastro(metodo);
+      return;
+    }
+
+    const nomeMetodo = metodo === "PIX" ? "PIX" : metodo === "CARTAO_DEBITO" ? "cartão de débito" : "cartão de crédito";
+    if (!confirm(`Comprar ${item.minutos} minutos por ${Util.moeda(item.preco)} usando ${nomeMetodo}?`)) return;
+
+    if (pixAtual) pararAcompanhamentoPix();
+    pixAtual = null;
+    $("pix-pagamento").hidden = true;
+    if (botao) {
+      botao.disabled = true;
+      botao.textContent = "Processando...";
+    }
+    const r = await api.post("/webclient/pacotes", { item_id: item.id, metodo });
+    if (botao) {
+      botao.disabled = false;
+      botao.textContent = "Comprar";
+    }
+    if (!r.ok) return mostrarMsg($("pacote-msg"), Util.erroTexto(r.data, "Não foi possível comprar o pacote."), "error");
+
+    if (r.data.pagamento_status === "PENDENTE" && metodo === "PIX") {
+      mostrarMsg($("pacote-msg"), "PIX gerado. Aguardando confirmação do pagamento.", "success");
+      await abrirPainelPix(r.data, r.data.pacote.id, item);
+    } else if (r.data.pagamento_status === "APROVADO") {
+      mostrarMsg($("pacote-msg"), `Pacote de ${item.minutos} minutos comprado. Os minutos já estão disponíveis.`, "success");
+      await carregarPacotes();
+    } else {
+      mostrarMsg($("pacote-msg"), "Pagamento recusado. Nenhum minuto foi creditado.", "error");
+      await carregarPacotes();
+    }
+  }
+
+  $("btn-pix-copiar").addEventListener("click", async () => {
+    const codigo = $("pix-codigo").value;
+    if (!codigo) return;
+    try {
+      await navigator.clipboard.writeText(codigo);
+      toast("Código PIX copiado.", "success");
+    } catch (_) {
+      $("pix-codigo").focus();
+      $("pix-codigo").select();
+      const copiou = document.execCommand && document.execCommand("copy");
+      toast(copiou ? "Código PIX copiado." : "Selecione e copie o código PIX.", copiou ? "success" : "error");
+    }
+  });
+
+  $("btn-pix-simular").addEventListener("click", async () => {
+    if (!pixAtual || pixAtual.pagamento_status !== "PENDENTE") return;
+    const botao = $("btn-pix-simular");
+    carregando(botao, true, "Simular pagamento (demonstração)", "Confirmando...");
+    const r = await api.post("/pix/confirmacao", { pagamento_id: pixAtual.pagamento_id });
+    carregando(botao, false, "Simular pagamento (demonstração)");
+    if (!r.ok) {
+      if (r.status === 409) {
+        await consultarStatusPix();
+        return;
+      }
+      return mostrarMsg($("pacote-msg"), Util.erroTexto(r.data, "Não foi possível confirmar o PIX."), "error");
+    }
+    atualizarPainelPix(r.data);
+    pararAcompanhamentoPix();
+    await carregarPacotes();
+    toast("Pacote ativado.", "success");
+  });
+
+  $("btn-pix-repetir").addEventListener("click", async () => {
+    if (!pixAtual || !pixAtual.item) {
+      $("pix-pagamento").hidden = true;
+      $("pacote-metodo").focus();
+      return;
+    }
+    $("pix-pagamento").hidden = true;
+    $("pacote-metodo").focus();
+    const itemParaRepetir = pixAtual && pixAtual.item;
+    // Reutiliza a oferta do mesmo pacote, sem manter um botão antigo removido do DOM.
+    const ofertas = [...$("catalogo-pacotes").querySelectorAll(".pacote-oferta")];
+    const indice = itemParaRepetir
+      ? ofertas.findIndex((oferta) => oferta.querySelector(".minutos")?.textContent === `${itemParaRepetir.minutos} min`)
+      : -1;
+    const botaoOferta = indice >= 0 ? ofertas[indice].querySelector(".btn") : null;
+    if (botaoOferta && itemParaRepetir) await comprarPacote(itemParaRepetir, botaoOferta);
+  });
 
   async function carregarPagamentos() {
     await Promise.all([carregarCartoes(), carregarPacotes()]);

@@ -142,6 +142,7 @@
     PENDENTE: "Pendente",
     APROVADO: "Aprovado",
     RECUSADO: "Recusado",
+    CANCELADO: "Cancelado",
   };
 
   /** Cor do selo (badge) para qualquer status do sistema. */
@@ -160,6 +161,7 @@
         return "warn";
       case "BLOQUEADA":
       case "RECUSADO":
+      case "CANCELADO":
         return "off";
       default:
         return "info";
@@ -182,6 +184,20 @@
     const [base, ...resto] = String(texto || "").split(" (");
     const rotulo = rotuloStatus(base);
     return resto.length ? `${rotulo} (${resto.join(" (")}` : rotulo;
+  }
+
+  /** Segundos inteiros até um instante ISO; datas vencidas ou inválidas viram zero. */
+  function segundosRestantes(iso, agora) {
+    const fim = new Date(iso).getTime();
+    if (!iso || Number.isNaN(fim)) return 0;
+    const ref = agora == null ? Date.now() : new Date(agora).getTime();
+    if (Number.isNaN(ref)) return 0;
+    return Math.max(0, Math.ceil((fim - ref) / 1000));
+  }
+
+  /** Contagem regressiva em MM:SS ou H:MM:SS. */
+  function contagemRegressiva(iso, agora) {
+    return duracao(segundosRestantes(iso, agora));
   }
 
   /** Dias que faltam até a data (arredonda para cima; vencido = 0). */
@@ -227,6 +243,8 @@
     rotuloAuditoria,
     tomDoStatus,
     diasRestantes,
+    segundosRestantes,
+    contagemRegressiva,
     estacoesParaDevolver,
     tomDoPino,
     STATUS_BICICLETA,
