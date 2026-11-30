@@ -22,7 +22,7 @@ from dominio.pagamento.metodos_pagamento import (
 )
 from dominio.pagamento.pagamento import Pagamento
 from dominio.pagamento.schemas import CartaoCreate
-from dominio.tempo import relogio_utc
+from dominio.tempo import hoje_local, relogio_utc
 from servicos_tecnicos.pagamentos.gateway import GatewayPagamento
 
 _TIPOS_CARTAO = {
@@ -276,7 +276,7 @@ class PagamentoService:
             tipo=_normalizar_tipo(dados.tipo),
             apelido=dados.apelido
         )
-        if cartao.vencido(self.relogio().date()):
+        if cartao.vencido(hoje_local(self.relogio())):
             raise _validade_recusada()
         return self.cartao_repo.add_cartao(email_usuario, cartao)
 

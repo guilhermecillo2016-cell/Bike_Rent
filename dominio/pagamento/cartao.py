@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Optional
 
-from dominio.tempo import agora
+from dominio.tempo import hoje_local
 
 
 @dataclass
@@ -28,5 +28,5 @@ class Cartao:
     id_cartao: Optional[int] = None
 
     def vencido(self, hoje: Optional[date] = None) -> bool:
-        """Vale até o último dia do mês da validade."""
-        return self.validade < (hoje or agora().date())
+        """Vale até o último dia do mês da validade (dia de Brasília)."""
+        return self.validade < (hoje or hoje_local())

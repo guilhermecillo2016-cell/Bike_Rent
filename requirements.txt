@@ -4,6 +4,7 @@ python-multipart
 pydantic
 email-validator
 python-dotenv
+tzdata               # fusos do zoneinfo no Windows (America/Sao_Paulo)
 
 # Autenticação
 passlib[bcrypt]

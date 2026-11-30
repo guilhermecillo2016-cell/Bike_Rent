@@ -6,8 +6,9 @@ Relatório analítico (UC3, RF-17, RN-11): receita, ociosidade da frota,
 repositórios, sem guardar nada.
 
 Regras de filtro:
-- período: datas inclusivas (inicio 00:00 até fim 23:59, em UTC); sem data =
-  sem limite.
+- período: datas inclusivas (inicio 00:00 até fim 23:59, no horário de
+  Brasília); sem data = sem limite. Datas são guardadas em UTC.
+- hora de pico: hora do dia no horário de Brasília.
 - valores em Decimal com 2 casas ([A23]); na API saem como número.
 - estação: corrida conta na estação onde começou; pacote não pertence a
   nenhuma estação (some do filtro); avaria conta pela estação atual da
@@ -24,15 +25,16 @@ from fastapi import HTTPException, status as http
 from dominio.dinheiro import ZERO, dinheiro
 from dominio.estacao import service as estacao_service
 from dominio.relatorio.schemas import HorarioPico, RelatorioAnalitico
-from dominio.tempo import agora
+from dominio.tempo import agora, hoje_local, no_fuso_local
 from servicos_tecnicos.banco_de_dados.fabrica import repositorios
 from servicos_tecnicos.banco_de_dados.enums import StatusPagamento
 
 
 def _no_periodo(momento: datetime, inicio: Optional[date], fim: Optional[date]) -> bool:
-    if inicio is not None and momento.date() < inicio:
+    dia = hoje_local(momento)
+    if inicio is not None and dia < inicio:
         return False
-    if fim is not None and momento.date() > fim:
+    if fim is not None and dia > fim:
         return False
     return True
 
@@ -61,7 +63,7 @@ def _ociosidade(universo, locacoes_periodo):
 def _horarios_pico(locacoes) -> list[HorarioPico]:
     por_estacao: dict[int, Counter] = {}
     for l in locacoes:
-        por_estacao.setdefault(l.estacao_origem_id, Counter())[l.data_hora_inicio.hour] += 1
+        por_estacao.setdefault(l.estacao_origem_id, Counter())[no_fuso_local(l.data_hora_inicio).hour] += 1
 
     picos = []
     for estacao_id in sorted(por_estacao):
