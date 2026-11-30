@@ -14,6 +14,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Column,
+    Index,
     Date,
     DateTime,
     Double,
@@ -130,8 +131,8 @@ pacote_minutos = Table(
 )
 
 # Pagamento -> PAGAMENTO (listas guardadas Locacao.pagamentos e
-# PacoteMinutos.pagamentos). Paga uma corrida OU um pacote. A FK de
-# LOCACAO_ID entra com a tabela LOCACAO ([B19]).
+# PacoteMinutos.pagamentos). Paga uma corrida OU um pacote; LOCACAO_ID -> LOCACAO
+# desde a revisão 0005 ([B19]).
 pagamento = Table(
     "pagamento",
     metadata,
@@ -143,7 +144,7 @@ pagamento = Table(
     Column("qr_code_pix", Text, nullable=True),
     Column("expira_em", TIMESTAMPTZ, nullable=True),
     Column("data_hora", TIMESTAMPTZ, nullable=False),
-    Column("locacao_id", Integer, nullable=True, index=True),
+    Column("locacao_id", Integer, ForeignKey("locacao.id"), nullable=True, index=True),
     Column("pacote_id", Integer, ForeignKey("pacote_minutos.id"), nullable=True, index=True),
     CheckConstraint("(locacao_id IS NULL) <> (pacote_id IS NULL)", name="corrida_ou_pacote"),
 )
@@ -167,4 +168,53 @@ redistribuicao_item = Table(
     metadata,
     Column("redistribuicao_id", Integer, ForeignKey("redistribuicao_frota.id"), primary_key=True),
     Column("bicicleta_id", Integer, ForeignKey("bicicleta.id"), primary_key=True),
+)
+
+
+# --- Trilha B ([B19]) --------------------------------------------------------
+# Locacao -> LOCACAO. /em_andamento é derivado (DATA_HORA_FIM nulo): não vira
+# coluna. ESTACAO_DESTINO_ID nulo enquanto a corrida não termina.
+locacao = Table(
+    "locacao",
+    metadata,
+    Column("id", Integer, Identity(), primary_key=True),
+    Column("data_hora_inicio", TIMESTAMPTZ, nullable=False, index=True),
+    Column("data_hora_fim", TIMESTAMPTZ, nullable=True),
+    Column("minutos_pacote", Integer, nullable=False),
+    Column("valor_total", Numeric(10, 2), nullable=True),
+    Column("duracao_minutos", Integer, nullable=True),
+    Column("usuario_id", Integer, ForeignKey("usuario.id"), nullable=False, index=True),
+    Column("bicicleta_id", Integer, ForeignKey("bicicleta.id"), nullable=False, index=True),
+    Column("estacao_origem_id", Integer, ForeignKey("estacao.id"), nullable=False, index=True),
+    Column("estacao_destino_id", Integer, ForeignKey("estacao.id"), nullable=True, index=True),
+)
+# corrida ativa do usuário (uma por vez): índice só das que não terminaram
+Index(
+    "ix_locacao_ativa_por_usuario", locacao.c.usuario_id,
+    postgresql_where=locacao.c.data_hora_fim.is_(None),
+)
+
+# ComprovanteViagem -> COMPROVANTE_VIAGEM (Locacao.comprovante: um por
+# locação, FK única; Pagamento.comprovantes: FK opcional)
+comprovante_viagem = Table(
+    "comprovante_viagem",
+    metadata,
+    Column("id", Integer, Identity(), primary_key=True),
+    Column("data_emissao", TIMESTAMPTZ, nullable=False),
+    Column("resumo_trajeto", Text, nullable=False),
+    Column("tarifa_aplicada", Numeric(10, 2), nullable=False),
+    Column("locacao_id", Integer, ForeignKey("locacao.id"), nullable=False, unique=True),
+    Column("pagamento_id", Integer, ForeignKey("pagamento.id"), nullable=True, index=True),
+)
+
+# ReporteAvaria -> REPORTE_AVARIA
+reporte_avaria = Table(
+    "reporte_avaria",
+    metadata,
+    Column("id", Integer, Identity(), primary_key=True),
+    Column("descricao", String(tamanhos.AVARIA_DESCRICAO), nullable=False),
+    Column("data_hora", TIMESTAMPTZ, nullable=False),
+    Column("status", String(tamanhos.AVARIA_STATUS), nullable=False),
+    Column("bicicleta_id", Integer, ForeignKey("bicicleta.id"), nullable=False, index=True),
+    Column("usuario_id", Integer, ForeignKey("usuario.id"), nullable=False, index=True),
 )
