@@ -76,7 +76,8 @@ def test_importar_o_dominio_nao_carrega_o_sqlalchemy():
         env={**__import__("os").environ, "PERSISTENCIA": "memoria"},
     )
     assert resultado.returncode == 0, resultado.stderr
-    assert resultado.stdout.strip() == "False"
+    # última linha: o import pode imprimir avisos antes (ex.: SECRET_KEY padrão)
+    assert resultado.stdout.strip().splitlines()[-1] == "False"
 
 
 def test_alembic_ini_nao_guarda_url():

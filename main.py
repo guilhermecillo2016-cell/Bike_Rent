@@ -27,7 +27,7 @@ load_dotenv()
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from servicos_tecnicos.exceptions import registrar_exception_handlers
-from apresentacao import webclient, adminweb, iot, pix
+from apresentacao import webclient, adminweb, iot, pix, saude
 from servicos_tecnicos.banco_de_dados import fabrica
 
 
@@ -55,6 +55,7 @@ app.include_router(webclient.router)
 app.include_router(adminweb.router)
 app.include_router(iot.router)
 app.include_router(pix.router)
+app.include_router(saude.router)  # antes do front, que ocupa "/"
 
 FRONTEND_DIR = Path(__file__).parent / "apresentacao" / "frontend"
 app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
