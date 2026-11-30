@@ -28,6 +28,7 @@ from servicos_tecnicos.banco_de_dados import memoria
 from servicos_tecnicos.banco_de_dados.enums import StatusBicicleta, StatusPagamento
 from servicos_tecnicos.iot import definir_trava
 from servicos_tecnicos.iot.mock import ModoTrava, TravaInteligenteMock
+from tests import dubles
 
 DISPONIVEL = StatusBicicleta.DISPONIVEL
 EM_USO = StatusBicicleta.EM_USO
@@ -52,7 +53,7 @@ def _limpa(monkeypatch):
     definir_trava(TravaInteligenteMock(ModoTrava.SUCESSO))
     monkeypatch.setattr(
         pagamento_service.PagamentoService, "cobrar_corrida",
-        lambda self, email, valor, locacao_id: SimpleNamespace(status=StatusPagamento.APROVADO),
+        lambda self, email, valor, locacao_id: dubles.pagamento_com_status(valor, StatusPagamento.APROVADO),
     )
     yield
     definir_trava(None)

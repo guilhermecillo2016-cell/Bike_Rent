@@ -57,7 +57,7 @@ def _montar():
         l = repository_locacao.create(cid, memoria.bicicletas[bicicleta], memoria.estacoes[origem])
         l.data_hora_inicio = quando
         l.valor_total = valor
-        l.em_andamento = False
+        l.data_hora_fim = quando  # encerrada
         p = repository_pagamento.create(valor, TipoPagamento.CARTAO_CREDITO, locacao=l)
         p.status = status
         p.data_hora = pago_em
