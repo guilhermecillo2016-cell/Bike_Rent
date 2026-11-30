@@ -78,47 +78,65 @@ class MapaDeIdentidade:
             self._estacionar(bicicleta, self.estacao(linha.estacao_id))
         return bicicleta
 
-    # --- Recarregar depois de um rollback -----------------------------------
+    # --- Recarregar do banco ------------------------------------------------
     def recarregar_tudo(self) -> None:
-        """Devolve a todos os objetos carregados o que está no banco (mesmos
-        objetos, sem perder a identidade). Objetos criados numa transação
-        desfeita saem do mapa."""
-        ids_e, ids_b = list(self.estacoes), list(self.bicicletas)
+        """Depois de um rollback: todos os objetos carregados voltam ao que
+        está no banco (mesmos objetos, sem perder a identidade). Objetos
+        criados numa transação desfeita saem do mapa."""
+        self.recarregar(list(self.estacoes), list(self.bicicletas))
+
+    def recarregar(self, ids_estacoes, ids_bicicletas, conexao=None) -> None:
+        """Atualiza, a partir do banco, só estas estações (com a lista de
+        bicicletas) e estas bicicletas, se já estão no mapa. Com `conexao`,
+        lê dentro da transação em andamento (linhas já bloqueadas)."""
+        ids_e = [i for i in set(ids_estacoes) if i in self.estacoes]
+        ids_b = {i for i in ids_bicicletas if i in self.bicicletas}
+        for id_e in ids_e:  # quem estava nessas estações também é relido
+            ids_b.update(b.id for b in self.estacoes[id_e].bicicletas if b.id is not None)
         condicoes = []
         if ids_b:
             condicoes.append(t_bicicleta.c.id.in_(ids_b))
         if ids_e:
             condicoes.append(t_bicicleta.c.estacao_id.in_(ids_e))
-        with engine().connect() as c:
+
+        def ler(c):
             linhas_e = {
                 l.id: l for l in c.execute(select(t_estacao).where(t_estacao.c.id.in_(ids_e)))
             } if ids_e else {}
             linhas_b = c.execute(
                 select(t_bicicleta).where(or_(*condicoes)).order_by(t_bicicleta.c.id)
             ).all() if condicoes else []
+            return linhas_e, linhas_b
 
-        for id_, estacao in list(self.estacoes.items()):
-            linha = linhas_e.get(id_)
-            if linha is None:
-                del self.estacoes[id_]
-                continue
-            self._aplicar_estacao(estacao, linha)
+        if conexao is not None:
+            linhas_e, linhas_b = ler(conexao)
+        else:
+            with engine().connect() as c:
+                linhas_e, linhas_b = ler(c)
+
+        for id_e in ids_e:
+            estacao = self.estacoes[id_e]
+            for b in estacao.bicicletas:
+                b._sair_da_estacao()
             estacao.bicicletas.clear()
+            linha = linhas_e.get(id_e)
+            if linha is None:
+                del self.estacoes[id_e]
+            else:
+                self._aplicar_estacao(estacao, linha)
 
-        presentes = {l.id for l in linhas_b}
-        for id_ in set(ids_b) - presentes:
-            del self.bicicletas[id_]
-        fora_do_mapa = []
+        for id_b in ids_b - {l.id for l in linhas_b}:
+            bicicleta = self.bicicletas.pop(id_b)
+            if bicicleta.estacao is not None:
+                self._desestacionar(bicicleta)
         for linha in linhas_b:
             bicicleta = self.bicicletas.get(linha.id) or self._nova_bicicleta(linha)
             self._aplicar_bicicleta(bicicleta, linha)
-            bicicleta._sair_da_estacao()
-            if linha.estacao_id in self.estacoes:
-                self.estacoes[linha.estacao_id].adicionar_bicicleta(bicicleta)
-            elif linha.estacao_id is not None:
-                fora_do_mapa.append((bicicleta, linha.estacao_id))
-        for bicicleta, estacao_id in fora_do_mapa:
-            self._estacionar(bicicleta, self.estacao(estacao_id))
+            if linha.estacao_id is None:
+                if bicicleta.estacao is not None:
+                    self._desestacionar(bicicleta)
+            else:
+                self._estacionar(bicicleta, self.estacao(linha.estacao_id))
 
     # --- Linha -> objeto ----------------------------------------------------
     def _nova_estacao(self, linha) -> Estacao:
@@ -155,13 +173,18 @@ class MapaDeIdentidade:
     @staticmethod
     def _estacionar(bicicleta: Bicicleta, estacao: Estacao) -> None:
         """Põe a bicicleta na lista da estação (reconstrução, sem regra)."""
-        if bicicleta.estacao is estacao:
+        if bicicleta.estacao is estacao and any(b is bicicleta for b in estacao.bicicletas):
             return
         if bicicleta.estacao is not None:
-            antiga = bicicleta.estacao
-            antiga.bicicletas[:] = [b for b in antiga.bicicletas if b is not bicicleta]
-            bicicleta._sair_da_estacao()
+            MapaDeIdentidade._desestacionar(bicicleta)
         estacao.adicionar_bicicleta(bicicleta)
+
+    @staticmethod
+    def _desestacionar(bicicleta: Bicicleta) -> None:
+        """Tira a bicicleta da lista da estação em que está (reconstrução)."""
+        antiga = bicicleta.estacao
+        antiga.bicicletas[:] = [b for b in antiga.bicicletas if b is not bicicleta]
+        bicicleta._sair_da_estacao()
 
 
 class RepositorioEstacaoPostgres(RepositorioEstacao):

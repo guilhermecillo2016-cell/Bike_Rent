@@ -22,7 +22,7 @@ As classes de domínio não importam este módulo: só os services e a fábrica.
 
 from abc import ABC, abstractmethod
 from datetime import datetime
-from typing import TYPE_CHECKING, Generic, Literal, Optional, TypeVar
+from typing import TYPE_CHECKING, ContextManager, Generic, Iterable, Literal, Optional, TypeVar
 
 if TYPE_CHECKING:
     from dominio.auditoria.evento_auditoria import EventoAuditoria
@@ -197,3 +197,11 @@ class RepositorioRedistribuicao(Repositorio["RedistribuicaoFrota"]):
 
     @abstractmethod
     def get_by_id(self, redistribuicao_id: int) -> Optional["RedistribuicaoFrota"]: ...
+
+    @abstractmethod
+    def transacao(
+        self, estacao_ids: Iterable[int], bicicleta_ids: Iterable[int],
+    ) -> ContextManager[None]:
+        """Bloco tudo-ou-nada da transferência ([A18]): o que for gravado
+        dentro dele vale junto ou não vale nada. Reserva as estações e as
+        bicicletas do lote contra outra transferência simultânea."""
