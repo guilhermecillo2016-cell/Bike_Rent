@@ -35,6 +35,9 @@ from dominio.bicicleta import service as bicicleta_service
 from dominio.auditoria.schemas import EventoAuditoriaPublic
 from dominio.auditoria import service as auditoria_service
 
+from dominio.redistribuicao.schemas import RedistribuicaoCreate, RedistribuicaoPublic
+from dominio.redistribuicao import service as redistribuicao_service
+
 from dominio.relatorio.schemas import RelatorioAnalitico
 from dominio.relatorio import service as relatorio_service
 
@@ -185,6 +188,26 @@ def listar_avarias(
 )
 def resolver_avaria(avaria_id: int, operador=Depends(somente_operador)):
     return avaria_service.to_public(avaria_service.resolver_avaria(avaria_id, operador.email))
+
+
+# ------------------------------------------------------------------
+# Redistribuir frota (HU 1, RF-16, RN-10): lote de bicicletas entre estações.
+# ------------------------------------------------------------------
+@router.post(
+    "/redistribuicoes",
+    response_model=RedistribuicaoPublic,
+    status_code=status.HTTP_201_CREATED,
+)
+def redistribuir_bicicletas(dados: RedistribuicaoCreate, operador=Depends(somente_operador)):
+    redistribuicao = redistribuicao_service.redistribuir(
+        operador, dados.estacao_origem_id, dados.estacao_destino_id, dados.bicicleta_ids
+    )
+    return redistribuicao_service.to_public(redistribuicao)
+
+
+@router.get("/redistribuicoes", response_model=list[RedistribuicaoPublic])
+def listar_redistribuicoes(_usuario=Depends(equipe)):
+    return [redistribuicao_service.to_public(r) for r in redistribuicao_service.listar()]
 
 
 # ------------------------------------------------------------------
