@@ -308,6 +308,13 @@ a{color:inherit;}
 .recibo .linha:last-child{border-bottom:none;}
 .recibo .linha span:first-child{color:var(--slate);}
 
+/* Rota até a estação (HU 3) */
+.est-item{display:grid; gap:6px;}
+.est-item .btn-rota{justify-self:end;}
+.est-item .rota-motivo{justify-self:end; font-size:0.82rem; color:var(--slate);}
+.rota-info{display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:10px;}
+.popup-rota{margin-top:8px;}
+
 /* Histórico de corridas (HU 4) */
 .lista-historico{display:grid; gap:10px; margin:12px 0;}
 .lista-historico .est-card .numeros b{font-size:1rem;}
