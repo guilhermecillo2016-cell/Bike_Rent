@@ -51,6 +51,55 @@ def test_sem_cartao():
     assert bike.status == StatusBicicleta.DISPONIVEL
 
 
+class TravaEspia(TravaInteligenteMock):
+    def __init__(self):
+        super().__init__(ModoTrava.SUCESSO)
+        self.chamadas = 0
+
+    def abrir(self, bicicleta_id):
+        self.chamadas += 1
+        return super().abrir(bicicleta_id)
+
+
+def test_so_cartao_de_debito_recusa_antes_da_trava():
+    _, (bike,) = _cenario(com_cartao=False)
+    pagamento_service.vincular_cartao(
+        EMAIL,
+        CartaoCreate(numero_cartao="5555555555554444", nome_titular="Fulano",
+                     validade="12/99", cvv="123", tipo="debito"),
+    )
+    trava = TravaEspia()
+    definir_trava(trava)
+    with pytest.raises(HTTPException) as e:
+        locacao_service.iniciar_locacao(EMAIL, bike.qr_code)
+    assert e.value.status_code == 400
+    assert e.value.detail == locacao_service.SO_DEBITO and "crédito" in e.value.detail
+    assert trava.chamadas == 0
+    assert bike.status == StatusBicicleta.DISPONIVEL and memoria.locacoes == {}
+
+
+def test_sem_cartao_mantem_a_mensagem_e_nao_aciona_a_trava():
+    _, (bike,) = _cenario(com_cartao=False)
+    trava = TravaEspia()
+    definir_trava(trava)
+    with pytest.raises(HTTPException) as e:
+        locacao_service.iniciar_locacao(EMAIL, bike.qr_code)
+    assert (e.value.status_code, e.value.detail) == (
+        400, "Cadastre um cartão de crédito para alugar uma bicicleta")
+    assert trava.chamadas == 0 and memoria.locacoes == {}
+
+
+def test_credito_e_debito_juntos_aluga_normalmente():
+    _, (bike,) = _cenario()
+    pagamento_service.vincular_cartao(
+        EMAIL,
+        CartaoCreate(numero_cartao="5555555555554444", nome_titular="Fulano",
+                     validade="12/99", cvv="123", tipo="debito"),
+    )
+    loc = locacao_service.iniciar_locacao(EMAIL, bike.qr_code)
+    assert loc.em_andamento and bike.status == StatusBicicleta.EM_USO
+
+
 def test_sucesso():
     est, (bike,) = _cenario()
     loc = locacao_service.iniciar_locacao(EMAIL, bike.qr_code)
