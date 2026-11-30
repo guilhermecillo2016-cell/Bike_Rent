@@ -46,6 +46,7 @@ class PacoteService:
         item = self._obter_item(item_id)
         tipo = self._normalizar_tipo_pagamento(tipo)
         usuario = usuario_service.obter_usuario(email)
+        self._exigir_cartao(email, tipo)  # RN-06: antes de criar o pacote
 
         validade = self.relogio() + timedelta(days=item.validade_dias)
         pacote = self.pacote_repo.create(usuario, item.minutos, validade)
@@ -140,6 +141,18 @@ class PacoteService:
                 detail="Método inválido. Use CARTAO_CREDITO, CARTAO_DEBITO ou PIX",
             )
         return resultado
+
+    # Cartão que cada método exige; o PIX não usa cartão.
+    _EXIGIR_CARTAO = {
+        TipoPagamento.CARTAO_CREDITO: "exigir_cartao_credito",
+        TipoPagamento.CARTAO_DEBITO: "exigir_cartao_debito",
+    }
+
+    def _exigir_cartao(self, email, tipo):
+        """400 se faltar o cartão do tipo escolhido, sem criar pacote."""
+        exigir = self._EXIGIR_CARTAO.get(tipo)
+        if exigir is not None:
+            getattr(self.pagamento_service, exigir)(email)
 
     def _obter_pacote_do_usuario(self, email, pacote_id):
         # list_by_email é o contrato de repositório já utilizado pelo serviço.
