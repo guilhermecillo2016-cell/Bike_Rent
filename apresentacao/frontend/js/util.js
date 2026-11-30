@@ -231,6 +231,20 @@
     return "abrir-camera";
   }
 
+  /** "Centro → Praia" (ou "Centro → em andamento") para o histórico (HU 4). */
+  function trajetoDaCorrida(c) {
+    return `${c.estacao_origem_nome} → ${c.estacao_destino_nome || "em andamento"}`;
+  }
+
+  /** Selo de pagamento de uma corrida do histórico: {rotulo, tom}. */
+  function situacaoDaCorrida(c) {
+    if (c.em_andamento) return { rotulo: "Em andamento", tom: "info" };
+    if (c.cobranca_pendente) return { rotulo: "Cobrança pendente", tom: "off" };
+    if (c.pagamento_status === "APROVADO") return { rotulo: "Pago", tom: "ok" };
+    if (!Number(c.valor_total)) return { rotulo: "Pago com pacote", tom: "ok" };
+    return { rotulo: rotuloStatus(c.pagamento_status), tom: tomDoStatus(c.pagamento_status) };
+  }
+
   /** Classe do pino do mapa conforme a disponibilidade da estação. */
   function tomDoPino(estacao) {
     if (estacao.status !== "OPERACIONAL") return "off";
@@ -274,6 +288,8 @@
     estacoesParaDevolver,
     tomDoPino,
     acaoAtalhoQr,
+    trajetoDaCorrida,
+    situacaoDaCorrida,
     problemaDoLote,
     STATUS_BICICLETA,
     STATUS_ESTACAO,
