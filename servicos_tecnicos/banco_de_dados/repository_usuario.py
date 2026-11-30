@@ -23,6 +23,9 @@ class RepositorioUsuarioMemoria(RepositorioUsuario):
     def get_by_email(self, email: str) -> Optional[Usuario]:
         return memoria.usuarios.get(email)
 
+    def get_by_id(self, id_usuario: int) -> Optional[Usuario]:
+        return next((u for u in memoria.usuarios.values() if u.id_usuario == id_usuario), None)
+
     def get_by_cpf(self, cpf: str) -> Optional[Usuario]:
         """Usuário dono do CPF (só números). Quem não tem CPF nunca casa."""
         if not cpf:

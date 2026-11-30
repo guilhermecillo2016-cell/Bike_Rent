@@ -54,10 +54,13 @@ class Repositorio(ABC, Generic[T]):
 
 
 class RepositorioUsuario(Repositorio["Usuario"]):
-    """Usuário é identificado pelo e-mail até a [A23] trazer `id_usuario`."""
+    """`id_usuario` é a chave (USUARIO.ID); e-mail e CPF são únicos."""
 
     @abstractmethod
     def create(self, usuario: "Usuario") -> "Usuario": ...
+
+    @abstractmethod
+    def get_by_id(self, id_usuario: int) -> Optional["Usuario"]: ...
 
     @abstractmethod
     def get_by_email(self, email: str) -> Optional["Usuario"]: ...
