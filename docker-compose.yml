@@ -1,0 +1,19 @@
+# PostgreSQL OPCIONAL para desenvolvimento ([A16]). Quem já tem o PostgreSQL
+# instalado não precisa disto. A senha vem da variável POSTGRES_PASSWORD (do
+# seu ambiente ou do .env), nunca deste arquivo.
+#
+#   docker compose up -d
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: bike_rent
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}
+    ports:
+      - "5432:5432"
+    volumes:
+      - dados_postgres:/var/lib/postgresql/data
+
+volumes:
+  dados_postgres:
