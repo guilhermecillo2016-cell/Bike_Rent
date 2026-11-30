@@ -43,7 +43,8 @@ from servicos_tecnicos.banco_de_dados.repositorios import (
 
 class MapaDeIdentidade:
     """id -> objeto de domínio. Estações e bicicletas são carregadas aqui;
-    usuários, pacotes e pagamentos pelo CarregadorDeUsuarios ([C16])."""
+    usuários, pacotes e pagamentos pelo CarregadorDeUsuarios ([C16]);
+    locações, comprovantes e avarias pelos repositórios da [B19]."""
 
     def __init__(self):
         self.estacoes: dict[int, Estacao] = {}
@@ -51,6 +52,9 @@ class MapaDeIdentidade:
         self.usuarios: dict = {}
         self.pacotes: dict = {}
         self.pagamentos: dict = {}
+        self.locacoes: dict = {}
+        self.comprovantes: dict = {}
+        self.avarias: dict = {}
 
     # --- Carregar ---------------------------------------------------------
     def estacao(self, id_: int) -> Optional[Estacao]:

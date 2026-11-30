@@ -41,7 +41,8 @@ from servicos_tecnicos.banco_de_dados.enums import (
 from servicos_tecnicos.banco_de_dados.postgres.repositorios import implementacoes
 
 TABELAS_A = ("redistribuicao_item", "redistribuicao_frota", "evento_auditoria",
-             "bicicleta", "estacao", "pagamento", "pacote_minutos", "cartao", "usuario")
+             "bicicleta", "estacao", "pagamento", "pacote_minutos", "cartao", "usuario",
+             "comprovante_viagem", "reporte_avaria", "locacao")
 OPERADOR = Usuario("Olga", "olga@x.com", papel=PapelUsuario.OPERADOR_CAMPO)
 
 

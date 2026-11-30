@@ -19,6 +19,11 @@ from servicos_tecnicos.banco_de_dados.postgres.repositorios_frota import (
     RepositorioBicicletaPostgres,
     RepositorioEstacaoPostgres,
 )
+from servicos_tecnicos.banco_de_dados.postgres.repositorios_locacao import (
+    RepositorioAvariaPostgres,
+    RepositorioComprovantePostgres,
+    RepositorioLocacaoPostgres,
+)
 from servicos_tecnicos.banco_de_dados.postgres.repositorios_usuario import (
     CarregadorDeUsuarios,
     RepositorioCartaoPostgres,
@@ -29,14 +34,15 @@ from servicos_tecnicos.banco_de_dados.postgres.repositorios_usuario import (
 
 
 def implementacoes() -> dict:
-    """Trilha A ([A17]) e trilha C ([C16]), compartilhando um mapa de
-    identidade; e as consultas dos atributos derivados ([A21]) que já leem
-    tabelas do banco."""
+    """Todas as classes persistentes ([A17], [B19], [C16]), compartilhando um
+    mapa de identidade; e as consultas SQL dos 10 atributos derivados ([A21])."""
     mapa = MapaDeIdentidade()
     carregador = CarregadorDeUsuarios(mapa)
     usuario = RepositorioUsuarioPostgres(carregador)
     pacote = RepositorioPacotePostgres(carregador, usuario)
     redistribuicao = RepositorioRedistribuicaoPostgres(mapa)
+    locacao = RepositorioLocacaoPostgres(carregador, usuario)
+    avaria = RepositorioAvariaPostgres(carregador, usuario)
     return {
         "estacao": RepositorioEstacaoPostgres(mapa),
         "bicicleta": RepositorioBicicletaPostgres(mapa),
@@ -46,5 +52,8 @@ def implementacoes() -> dict:
         "cartao": RepositorioCartaoPostgres(usuario),
         "pacote": pacote,
         "pagamento": RepositorioPagamentoPostgres(carregador, pacote),
-        "consultas": ConsultasPostgres(redistribuicao, ConsultasMemoria()),
+        "locacao": locacao,
+        "comprovante": RepositorioComprovantePostgres(locacao),
+        "avaria": avaria,
+        "consultas": ConsultasPostgres(redistribuicao, ConsultasMemoria(), locacao, avaria),
     }

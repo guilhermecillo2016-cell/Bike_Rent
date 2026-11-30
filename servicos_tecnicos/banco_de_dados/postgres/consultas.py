@@ -6,9 +6,8 @@ Provedor PostgreSQL dos atributos derivados ([A21]): cada coleção é um
 histórico inteiro; só os itens da página viram objetos, pelo repositório
 dono deles.
 
-Relações com consulta SQL: as que leem tabelas que já existem no PostgreSQL.
-As demais usam o provedor em memória enquanto a tabela delas não existe
-(locacao e reporte_avaria: [B19]).
+Desde a [B19] as 10 relações têm consulta SQL; `reserva` só responde uma
+relação que não esteja na tabela abaixo.
 """
 
 from typing import Callable, Optional
@@ -18,8 +17,10 @@ from sqlalchemy import func, select
 from dominio.consultas import ColecaoConsultavel, ProvedorDeConsultas
 from servicos_tecnicos.banco_de_dados.postgres.conexao import unidade_de_trabalho
 from servicos_tecnicos.banco_de_dados.postgres.tabelas import (
+    locacao as t_locacao,
     redistribuicao_frota as t_redistribuicao,
     redistribuicao_item as t_item,
+    reporte_avaria as t_avaria,
 )
 
 
@@ -43,9 +44,9 @@ class ColecaoSQL(ColecaoConsultavel):
 
 
 class ConsultasPostgres(ProvedorDeConsultas):
-    def __init__(self, redistribuicoes, reserva: ProvedorDeConsultas):
-        """`redistribuicoes`: repositório PostgreSQL de RedistribuicaoFrota;
-        `reserva`: provedor das relações que ainda não estão no banco."""
+    def __init__(self, redistribuicoes, reserva: ProvedorDeConsultas, locacoes=None, avarias=None):
+        """Repositórios PostgreSQL que montam os objetos de cada página;
+        `reserva`: provedor das relações sem consulta SQL."""
         self._reserva = reserva
         carregar = redistribuicoes.get_by_id
         self._sql: dict[str, Callable[[object], ColecaoConsultavel]] = {
@@ -65,6 +66,35 @@ class ConsultasPostgres(ProvedorDeConsultas):
                 select(t_item.c.redistribuicao_id).where(t_item.c.bicicleta_id == b.id),
                 t_item.c.redistribuicao_id, carregar,
             ),
+        }
+
+        if locacoes is not None:
+            self._sql.update(self._de_locacao(locacoes.get_by_id))
+        if avarias is not None:
+            self._sql.update(self._de_avaria(avarias.get_by_id))
+
+    @staticmethod
+    def _de_locacao(carregar):
+        def por(coluna, chave):
+            return lambda dono: ColecaoSQL(
+                select(t_locacao.c.id).where(coluna == chave(dono)), t_locacao.c.id, carregar)
+
+        return {
+            "Usuario.locacoes": por(t_locacao.c.usuario_id, lambda u: u.id_usuario),
+            "Estacao.locacoes_origem": por(t_locacao.c.estacao_origem_id, lambda e: e.id),
+            "Estacao.locacoes_destino": por(t_locacao.c.estacao_destino_id, lambda e: e.id),
+            "Bicicleta.locacoes": por(t_locacao.c.bicicleta_id, lambda b: b.id),
+        }
+
+    @staticmethod
+    def _de_avaria(carregar):
+        def por(coluna, chave):
+            return lambda dono: ColecaoSQL(
+                select(t_avaria.c.id).where(coluna == chave(dono)), t_avaria.c.id, carregar)
+
+        return {
+            "Usuario.reportes_avaria": por(t_avaria.c.usuario_id, lambda u: u.id_usuario),
+            "Bicicleta.reportes_avaria": por(t_avaria.c.bicicleta_id, lambda b: b.id),
         }
 
     def colecao(self, dono, relacao: str) -> ColecaoConsultavel:

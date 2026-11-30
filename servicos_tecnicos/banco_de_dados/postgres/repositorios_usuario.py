@@ -307,7 +307,9 @@ class RepositorioPagamentoPostgres(RepositorioPagamento):
         if linha.pacote_id is not None:
             self._pacotes.get_by_id(linha.pacote_id)  # carrega o pacote com os pagamentos
             return self._carregar.mapa.pagamentos.get(pagamento_id)
-        return self._carregar.pagamento(linha, locacao=self._locacao(linha.locacao_id))
+        locacao = self._locacao(linha.locacao_id)  # a locação traz os pagamentos dela
+        return self._carregar.mapa.pagamentos.get(pagamento_id) or self._carregar.pagamento(
+            linha, locacao=locacao)
 
     def list_all(self) -> list[Pagamento]:
         return [self.get_by_id(i) for i in _ids(select(t_pagamento.c.id).order_by(t_pagamento.c.id))]
@@ -336,7 +338,5 @@ class RepositorioPagamentoPostgres(RepositorioPagamento):
 
         locacao = repositorios().locacao.get_by_id(locacao_id)
         if locacao is None:
-            raise LocacaoNaoEncontrada(
-                f"Locação {locacao_id} não encontrada: a tabela LOCACAO é da [B19]"
-            )
+            raise LocacaoNaoEncontrada(f"Locação {locacao_id} não encontrada")
         return locacao

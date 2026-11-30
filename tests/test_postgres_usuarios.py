@@ -90,7 +90,8 @@ def test_chaves_e_restricoes(banco_teste):
         ("cartao", ("usuario_id",), "usuario"),
         ("pacote_minutos", ("usuario_id",), "usuario"),
         ("pagamento", ("pacote_id",), "pacote_minutos"),
-    }  # pagamento.locacao_id -> locacao entra com a tabela LOCACAO ([B19])
+        ("pagamento", ("locacao_id",), "locacao"),  # desde a [B19]
+    }
 
 
 # --- Usuario ----------------------------------------------------------------
