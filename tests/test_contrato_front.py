@@ -350,6 +350,15 @@ def test_relatorio_tem_todos_os_campos_que_a_tela_mostra(api, equipe, ciclista):
     assert filtrado.status_code == 200 and filtrado.json()["total_locacoes"] == 0
 
 
+def test_relatorio_traz_o_bloco_de_manutencao_da_frota(api, equipe):
+    """Bloco "Manutenção da frota" da aba Relatórios ([C17]): gestao.js lê
+    frota_por_status[STATUS] para cada status e avarias_pendentes."""
+    r = api.get("/adminweb/relatorios", headers=equipe["admin"]).json()
+    tem(r, "frota_por_status", "avarias_pendentes")
+    tem(r["frota_por_status"], "DISPONIVEL", "EM_USO", "EM_MANUTENCAO", "BLOQUEADA")
+    assert r["frota_por_status"]["DISPONIVEL"] == len(equipe["bicicletas"])
+
+
 def test_o_que_cada_papel_nao_pode_fazer_na_gestao(api, equipe, ciclista):
     op, adm = equipe["operador"], equipe["admin"]
     assert api.get("/adminweb/relatorios", headers=op).status_code == 403

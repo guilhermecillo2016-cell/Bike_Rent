@@ -42,3 +42,7 @@ class RelatorioAnalitico(BaseModel):
     indice_quebras: float  # avarias por locação
 
     horarios_pico: list[HorarioPico]
+
+    # Status de manutenção da frota (RN-11, [C17]): retrato do momento.
+    frota_por_status: dict[str, int]  # DISPONIVEL, EM_USO, EM_MANUTENCAO, BLOQUEADA
+    avarias_pendentes: int
