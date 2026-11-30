@@ -8,10 +8,12 @@ Classe `Bicicleta` do diagrama. O status usa o padrão State
 from typing import TYPE_CHECKING, Callable, Optional
 
 from dominio.bicicleta.estados_bicicleta import EstadoBicicleta, estado_de
+from dominio import consultas
 from dominio.erros import RequisicaoInvalida
 from servicos_tecnicos.banco_de_dados.enums import StatusBicicleta
 
 if TYPE_CHECKING:
+    from dominio.consultas import ColecaoConsultavel
     from dominio.estacao.estacao import Estacao
 
 
@@ -38,6 +40,21 @@ class Bicicleta:
     @property
     def id(self) -> int:
         return self.id_bicicleta
+
+    @property
+    def locacoes(self) -> "ColecaoConsultavel":
+        """/locacoes (derivado): corridas feitas com esta bicicleta."""
+        return consultas.colecao(self, "Bicicleta.locacoes")
+
+    @property
+    def reportes_avaria(self) -> "ColecaoConsultavel":
+        """/reportes_avaria (derivado): avarias reportadas nesta bicicleta."""
+        return consultas.colecao(self, "Bicicleta.reportes_avaria")
+
+    @property
+    def redistribuicoes(self) -> "ColecaoConsultavel":
+        """/redistribuicoes (derivado): redistribuições em que esta bicicleta foi movida."""
+        return consultas.colecao(self, "Bicicleta.redistribuicoes")
 
     def __repr__(self) -> str:
         return (
