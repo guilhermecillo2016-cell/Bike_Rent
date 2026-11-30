@@ -89,7 +89,7 @@ def ao_desfazer(acao: Callable[[], None]) -> None:
     andamento (os repositórios recarregam do banco os objetos que tinham
     alterado na memória)."""
     pendentes = _ao_desfazer.get()
-    if pendentes is not None:
+    if pendentes is not None and acao not in pendentes:  # cada ação uma vez
         pendentes.append(acao)
 
 
