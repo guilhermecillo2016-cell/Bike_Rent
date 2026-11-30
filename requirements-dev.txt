@@ -1,0 +1,6 @@
+# Dependências só de desenvolvimento (não vão para produção).
+# Instalar:  pip install -r requirements-dev.txt
+-r requirements.txt
+
+# Teste de carga ([C18], RNF-06 e RNF-07): scripts/carga/
+locust
