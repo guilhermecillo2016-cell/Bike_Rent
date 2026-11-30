@@ -14,7 +14,12 @@ continua sendo a chave de busca.
 from typing import Optional
 
 from servicos_tecnicos.banco_de_dados import memoria
-from servicos_tecnicos.banco_de_dados.repositorios import RepositorioUsuario
+from dominio.erros import RequisicaoInvalida
+from servicos_tecnicos.banco_de_dados.repositorios import (
+    CPF_JA_CADASTRADO,
+    EMAIL_JA_CADASTRADO,
+    RepositorioUsuario,
+)
 from dominio.usuario.usuario import Usuario
 
 
@@ -37,6 +42,15 @@ class RepositorioUsuarioMemoria(RepositorioUsuario):
         return self.salvar(usuario)
 
     def salvar(self, usuario: Usuario) -> Usuario:
+        """E-mail e CPF são únicos, como no banco (UNIQUE): outro usuário com
+        o mesmo e-mail ou CPF dá 400."""
+        outro = memoria.usuarios.get(usuario.email)
+        if outro is not None and outro is not usuario:
+            raise RequisicaoInvalida(EMAIL_JA_CADASTRADO)
+        if usuario.cpf and any(
+            u.cpf == usuario.cpf and u is not usuario for u in memoria.usuarios.values()
+        ):
+            raise RequisicaoInvalida(CPF_JA_CADASTRADO)
         if usuario.id_usuario is None:
             usuario.id_usuario = memoria.proximo_id("usuarios")
         memoria.usuarios[usuario.email] = usuario

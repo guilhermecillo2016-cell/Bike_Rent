@@ -17,7 +17,8 @@ from typing import Optional
 
 from servicos_tecnicos.banco_de_dados import memoria
 from servicos_tecnicos.banco_de_dados.enums import TipoPagamento
-from servicos_tecnicos.banco_de_dados.repositorios import RepositorioPagamento
+from dominio.erros import RequisicaoInvalida
+from servicos_tecnicos.banco_de_dados.repositorios import CORRIDA_OU_PACOTE, RepositorioPagamento
 from dominio.locacao.locacao import Locacao
 from dominio.pacote.pacote_minutos import PacoteMinutos
 from dominio.pagamento.pagamento import Pagamento
@@ -41,6 +42,12 @@ class RepositorioPagamentoMemoria(memoria.ColecaoPorId, RepositorioPagamento):
             id_pagamento=memoria.proximo_id("pagamentos"),
         )
         return self.salvar(pagamento)
+
+    def salvar(self, pagamento: Pagamento) -> Pagamento:
+        """Corrida OU pacote, como o CHECK do banco: 400 se nenhum ou os dois."""
+        if (pagamento.locacao is None) == (pagamento.pacote is None):
+            raise RequisicaoInvalida(CORRIDA_OU_PACOTE)
+        return super().salvar(pagamento)
 
 
 padrao = RepositorioPagamentoMemoria()

@@ -16,6 +16,7 @@ import pytest
 
 from dominio.bicicleta import service as bicicleta_service
 from dominio.estacao import service as estacao_service
+from dominio.pacote.pacote_minutos import PacoteMinutos
 from dominio.pacote.service import PacoteService
 from dominio.pagamento.pagamento import Pagamento
 from dominio.pagamento.service import PagamentoService
@@ -127,7 +128,9 @@ def test_fabrica_permite_trocar_e_voltar_ao_padrao():
 
 # --- salvar() -------------------------------------------------------------
 def test_salvar_objeto_novo_gera_id_e_guarda():
-    pagamento = Pagamento(10.0, TipoPagamento.CARTAO_CREDITO)
+    # A preparação precisa respeitar "corrida OU pacote" ([B18]): o pagamento paga um pacote.
+    validade = datetime(2099, 1, 1)
+    pagamento = Pagamento(10.0, TipoPagamento.CARTAO_CREDITO, pacote=PacoteMinutos(30, validade))
     assert pagamento.id is None
     salvo = repository_pagamento.padrao.salvar(pagamento)
     assert salvo is pagamento and pagamento.id == 1
