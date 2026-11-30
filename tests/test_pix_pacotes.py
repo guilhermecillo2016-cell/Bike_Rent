@@ -16,11 +16,12 @@ from dominio.pagamento.pagamento import Pagamento
 from dominio.pagamento.service import PagamentoService
 from dominio.pacote.service import PacoteService
 from servicos_tecnicos.banco_de_dados.enums import StatusPagamento, TipoPagamento
+from dominio.tempo import UTC, agora
 
 
 EMAIL = "ciclista@exemplo.com"
 OUTRO_EMAIL = "outro@exemplo.com"
-AGORA = datetime(2026, 11, 29, 12, 0, 0)
+AGORA = datetime(2026, 11, 29, 12, 0, 0, tzinfo=UTC)
 
 
 class RelogioFalso:

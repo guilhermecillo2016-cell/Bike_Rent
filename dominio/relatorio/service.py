@@ -6,7 +6,9 @@ Relatório analítico (UC3, RF-17, RN-11): receita, ociosidade da frota,
 repositórios, sem guardar nada.
 
 Regras de filtro:
-- período: datas inclusivas (inicio 00:00 até fim 23:59); sem data = sem limite.
+- período: datas inclusivas (inicio 00:00 até fim 23:59, em UTC); sem data =
+  sem limite.
+- valores em Decimal com 2 casas ([A23]); na API saem como número.
 - estação: corrida conta na estação onde começou; pacote não pertence a
   nenhuma estação (some do filtro); avaria conta pela estação atual da
   bicicleta; na ociosidade, a frota é a das bicicletas que estão hoje na
@@ -19,8 +21,10 @@ from typing import Optional
 
 from fastapi import HTTPException, status as http
 
+from dominio.dinheiro import ZERO, dinheiro
 from dominio.estacao import service as estacao_service
 from dominio.relatorio.schemas import HorarioPico, RelatorioAnalitico
+from dominio.tempo import agora
 from servicos_tecnicos.banco_de_dados.fabrica import repositorios
 from servicos_tecnicos.banco_de_dados.enums import StatusPagamento
 
@@ -36,14 +40,14 @@ def _no_periodo(momento: datetime, inicio: Optional[date], fim: Optional[date]) 
 def _receita(pagamentos, locacoes_da_estacao: Optional[set[int]]):
     """(corridas, pacotes) dos pagamentos aprovados já filtrados por período.
     Com filtro de estação, só entram as corridas dela."""
-    corridas = pacotes = 0.0
+    corridas = pacotes = ZERO
     for p in pagamentos:
         if p.locacao_id is not None:
             if locacoes_da_estacao is None or p.locacao_id in locacoes_da_estacao:
                 corridas += p.valor
         elif p.pacote_id is not None and locacoes_da_estacao is None:
             pacotes += p.valor
-    return round(corridas, 2), round(pacotes, 2)
+    return dinheiro(corridas), dinheiro(pacotes)
 
 
 def _ociosidade(universo, locacoes_periodo):
@@ -124,11 +128,11 @@ def gerar_relatorio(
     indice = round(len(avarias) / len(locacoes), 4) if locacoes else 0.0
 
     return RelatorioAnalitico(
-        data_geracao=datetime.now(),
+        data_geracao=agora(),
         inicio=inicio,
         fim=fim,
         estacao_id=estacao_id,
-        receita_total=round(corridas + pacotes, 2),
+        receita_total=dinheiro(corridas + pacotes),
         receita_corridas=corridas,
         receita_pacotes=pacotes,
         total_locacoes=len(locacoes),

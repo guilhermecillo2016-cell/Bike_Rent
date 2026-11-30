@@ -9,8 +9,10 @@ from datetime import datetime, timedelta
 
 from fastapi import HTTPException, status
 
+from dominio.dinheiro import dinheiro
 from dominio.pacote.schemas import ItemCatalogo, PacoteResponse
 from dominio.pagamento.service import PagamentoService
+from dominio.tempo import relogio_utc
 from dominio.usuario import service as usuario_service
 from servicos_tecnicos.banco_de_dados.fabrica import repositorios
 from servicos_tecnicos.banco_de_dados.enums import StatusPagamento, TipoPagamento
@@ -27,7 +29,7 @@ class PacoteService:
     def __init__(self, pagamento_service, pacote_repo=None, relogio=None):
         self.pagamento_service = pagamento_service
         self.pacote_repo = pacote_repo or repositorios().pacote
-        self.relogio = relogio or datetime.now
+        self.relogio = relogio_utc(relogio)
 
     def listar_catalogo(self):
         return list(CATALOGO_PACOTES)
@@ -52,7 +54,7 @@ class PacoteService:
         pacote = self.pacote_repo.create(usuario, item.minutos, validade)
 
         pagamento = self.pagamento_service.cobrar_pacote(
-            email, item.preco, pacote.id, tipo=tipo
+            email, dinheiro(item.preco), pacote.id, tipo=tipo
         )
         if pagamento.status == StatusPagamento.APROVADO:
             pacote.ativar()

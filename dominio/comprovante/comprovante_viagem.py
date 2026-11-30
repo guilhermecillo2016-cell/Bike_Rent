@@ -7,6 +7,9 @@ Classe `ComprovanteViagem` do diagrama: comprovante digital da corrida.
 from datetime import datetime
 from typing import TYPE_CHECKING, Optional
 
+from dominio.dinheiro import dinheiro
+from dominio.tempo import agora
+
 if TYPE_CHECKING:
     from dominio.locacao.locacao import Locacao
     from dominio.pagamento.pagamento import Pagamento
@@ -31,9 +34,9 @@ class ComprovanteViagem:
         self.id_comprovante = id_comprovante
         self.locacao = locacao
         self.pagamento = pagamento
-        self.data_emissao = datetime.now()
+        self.data_emissao = agora()
         self.resumo_trajeto = f"{locacao.estacao_origem.nome} → {locacao.estacao_destino.nome}"
-        self.tarifa_aplicada = locacao.valor_total or 0.0
+        self.tarifa_aplicada = dinheiro(locacao.valor_total or 0)
 
     def __repr__(self) -> str:
         return (

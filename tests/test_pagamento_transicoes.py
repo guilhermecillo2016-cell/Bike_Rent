@@ -20,8 +20,9 @@ from dominio.pagamento.metodos_pagamento import PagamentoPix
 from dominio.pagamento.pagamento import Pagamento
 from servicos_tecnicos.banco_de_dados.enums import StatusPagamento, TipoPagamento
 from tests.test_metodos_pagamento import GatewayFalso, novo_servico
+from dominio.tempo import UTC
 
-AGORA = datetime(2026, 11, 18, 12, 0, 0)
+AGORA = datetime(2026, 11, 18, 12, 0, 0, tzinfo=UTC)
 PENDENTE = StatusPagamento.PENDENTE
 APROVADO = StatusPagamento.APROVADO
 RECUSADO = StatusPagamento.RECUSADO

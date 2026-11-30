@@ -18,6 +18,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Optional
 
 from dominio.erros import ConflitoDeRegra, RequisicaoInvalida
+from dominio.tempo import agora
 from servicos_tecnicos.banco_de_dados.enums import StatusEstacao
 
 if TYPE_CHECKING:
@@ -90,7 +91,7 @@ class RedistribuicaoFrota:
         for b in self.bicicletas:
             self.estacao_origem.remover_bicicleta(b)
             self.estacao_destino.alocar_bicicleta(b)
-        self.data_hora = datetime.now()
+        self.data_hora = agora()
 
     # --- Internos -----------------------------------------------------------
     def _exigir_nao_executada(self) -> None:
