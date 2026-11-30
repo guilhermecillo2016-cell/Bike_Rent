@@ -168,3 +168,14 @@ test("problemaDoLote confere o lote antes de enviar", () => {
   assert.match(U.problemaDoLote(1, 2, 0, 5), /ao menos uma/);
   assert.equal(U.problemaDoLote(1, 2, 3, 1), "O destino tem 1 vaga livre para 3 bicicletas.");
 });
+
+test("acaoAtalhoQr: corrida leva à corrida; senão abre a câmera", () => {
+  assert.equal(U.acaoAtalhoQr(null, false), "abrir-camera");
+  assert.equal(U.acaoAtalhoQr("ocioso", false), "abrir-camera");
+  assert.equal(U.acaoAtalhoQr("concluido", false), "abrir-camera");
+  assert.equal(U.acaoAtalhoQr("ocioso", true), "ir-para-corrida");
+  for (const visao of ["destravando", "corrida", "devolucao", "confirmando"]) {
+    assert.equal(U.acaoAtalhoQr(visao, false), "ir-para-corrida");
+  }
+  assert.equal(U.acaoAtalhoQr("escaneando", false), "continuar");
+});
