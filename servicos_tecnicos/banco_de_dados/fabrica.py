@@ -36,6 +36,7 @@ from servicos_tecnicos.banco_de_dados.repositorios import (
     RepositorioPacote,
     RepositorioPagamento,
     RepositorioRedistribuicao,
+    RepositorioRelatorio,
     RepositorioUsuario,
 )
 
@@ -55,6 +56,7 @@ class Repositorios:
     comprovante: RepositorioComprovante
     auditoria: RepositorioAuditoria
     redistribuicao: RepositorioRedistribuicao
+    relatorio: RepositorioRelatorio
     # Atributos derivados do domínio ([A21]): quem responde as consultas.
     consultas: ProvedorDeConsultas
 
@@ -73,6 +75,7 @@ def repositorios_em_memoria() -> Repositorios:
         repository_pacote,
         repository_pagamento,
         repository_redistribuicao,
+        repository_relatorio,
         repository_usuario,
     )
 
@@ -88,6 +91,7 @@ def repositorios_em_memoria() -> Repositorios:
         comprovante=repository_comprovante.padrao,
         auditoria=repository_auditoria.padrao,
         redistribuicao=repository_redistribuicao.padrao,
+        relatorio=repository_relatorio.padrao,
         consultas=_CONSULTAS_MEMORIA,
     )
 
