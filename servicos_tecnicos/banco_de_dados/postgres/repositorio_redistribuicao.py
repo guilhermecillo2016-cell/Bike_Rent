@@ -11,15 +11,21 @@ enquanto USUARIO não está no PostgreSQL ([C16]), os usuários ficam em memóri
 e somem quando a aplicação reinicia.
 """
 
+from contextlib import contextmanager
 from typing import Optional
 
 from sqlalchemy import delete, insert, select, update
+from sqlalchemy.exc import IntegrityError
+
+from dominio.erros import ConflitoDeRegra
 
 from dominio.redistribuicao.redistribuicao_frota import RedistribuicaoFrota
 from dominio.tempo import como_utc
-from servicos_tecnicos.banco_de_dados.postgres.conexao import unidade_de_trabalho
+from servicos_tecnicos.banco_de_dados.postgres.conexao import ao_desfazer, unidade_de_trabalho
 from servicos_tecnicos.banco_de_dados.postgres.repositorios_frota import MapaDeIdentidade
 from servicos_tecnicos.banco_de_dados.postgres.tabelas import (
+    bicicleta as t_bicicleta,
+    estacao as t_estacao,
     redistribuicao_frota as t_redistribuicao,
     redistribuicao_item as t_item,
 )
@@ -33,6 +39,37 @@ class OperadorNaoEncontrado(LookupError):
 class RepositorioRedistribuicaoPostgres(RepositorioRedistribuicao):
     def __init__(self, mapa: MapaDeIdentidade):
         self._mapa = mapa
+
+    @contextmanager
+    def transacao(self, estacao_ids, bicicleta_ids):
+        """Uma transação para a transferência inteira ([A18]).
+
+        1. SELECT ... FOR UPDATE nas estações e nas bicicletas do lote, sempre
+           em ordem de id (duas transferências não se travam mutuamente).
+           Outra transferência que toque as mesmas linhas espera esta terminar.
+        2. Relê essas linhas dentro da transação, para as regras da
+           RedistribuicaoFrota valerem sobre o estado atual do banco.
+        3. Commit no fim; qualquer erro desfaz tudo e os objetos voltam ao que
+           está no banco. Violação de integridade vira 409, como na memória.
+        """
+        estacoes, bicicletas = sorted(set(estacao_ids)), sorted(set(bicicleta_ids))
+        try:
+            with unidade_de_trabalho() as c:
+                ao_desfazer(self._mapa.recarregar_tudo)
+                c.execute(
+                    select(t_estacao.c.id).where(t_estacao.c.id.in_(estacoes))
+                    .order_by(t_estacao.c.id).with_for_update()
+                ).all()
+                c.execute(
+                    select(t_bicicleta.c.id).where(t_bicicleta.c.id.in_(bicicletas))
+                    .order_by(t_bicicleta.c.id).with_for_update()
+                ).all()
+                self._mapa.recarregar(estacoes, bicicletas, conexao=c)
+                yield
+        except IntegrityError as erro:
+            raise ConflitoDeRegra(
+                "A redistribuição conflita com o estado atual da frota; nenhuma bicicleta foi movida"
+            ) from erro
 
     def salvar(self, redistribuicao: RedistribuicaoFrota) -> RedistribuicaoFrota:
         operador_id = getattr(redistribuicao.operador, "id_usuario", None)

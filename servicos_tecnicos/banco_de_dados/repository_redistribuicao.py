@@ -10,6 +10,7 @@ Armazenamento em memória das redistribuições de frota ([A8]).
 REDISTRIBUICAO_ITEM (chave composta: redistribuição + bicicleta).
 """
 
+from contextlib import nullcontext
 from typing import Optional
 
 from servicos_tecnicos.banco_de_dados import memoria
@@ -29,6 +30,11 @@ class RepositorioRedistribuicaoMemoria(memoria.ColecaoPorId, RepositorioRedistri
         )
         memoria.redistribuicao_itens.update((id_, b.id) for b in redistribuicao.bicicletas)
         return redistribuicao
+
+    def transacao(self, estacao_ids, bicicleta_ids):
+        """Em memória não há o que desfazer: RedistribuicaoFrota confere tudo
+        antes de mover a primeira bicicleta."""
+        return nullcontext()
 
 
 padrao = RepositorioRedistribuicaoMemoria()
