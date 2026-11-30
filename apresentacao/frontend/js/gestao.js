@@ -566,6 +566,17 @@
     $("leg-corridas").textContent = Util.moeda(r.receita_corridas);
     $("leg-pacotes").textContent = Util.moeda(r.receita_pacotes);
 
+    const frota = limpar($("frota-status"));
+    for (const [status, rotulo] of Object.entries(Util.STATUS_BICICLETA)) {
+      frota.append(
+        el("div", { class: "stat" },
+          el("div", { class: "rotulo", text: rotulo }),
+          el("div", { class: "valor", text: String(r.frota_por_status[status] ?? 0) }),
+        ),
+      );
+    }
+    $("avarias-pendentes").textContent = `${Util.plural(r.avarias_pendentes, "avaria pendente", "avarias pendentes")} de reparo.`;
+
     const corpo = limpar($("picos-corpo"));
     $("picos-vazio").hidden = r.horarios_pico.length > 0;
     for (const p of r.horarios_pico) {
