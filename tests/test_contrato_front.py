@@ -200,6 +200,28 @@ def test_corrida_completa_do_qr_ao_comprovante(api, equipe, ciclista):
     assert api.get("/webclient/locacoes/ativa", headers=ciclista).status_code == 404
 
 
+def test_historico_de_corridas_e_comprovante(api, equipe, ciclista):
+    """Aba "Histórico" (HU 4, [B15]): campos que ciclista.js lê da lista e do
+    comprovante que abre ao tocar na corrida."""
+    api.post("/webclient/pagamentos", json=CARTAO, headers=ciclista)
+    assert api.get("/webclient/locacoes", headers=ciclista).json() == []  # estado vazio
+    bike = equipe["bicicletas"][0]
+    api.post("/webclient/locacoes", json={"qr_code": bike["qr_code"]}, headers=ciclista)
+    api.post("/webclient/locacoes/encerrar", json={"estacao_id": equipe["estacoes"][1]["id"]}, headers=ciclista)
+
+    r = api.get("/webclient/locacoes", params={"limite": 20, "offset": 0}, headers=ciclista)
+    assert r.status_code == 200
+    [corrida] = r.json()
+    tem(corrida, "locacao_id", "data_hora_inicio", "em_andamento", "estacao_origem_nome",
+        "estacao_destino_nome", "duracao_minutos", "valor_total", "pagamento_status",
+        "cobranca_pendente", "comprovante_id")
+    assert corrida["em_andamento"] is False and corrida["comprovante_id"] is not None
+
+    comp = api.get(f"/webclient/locacoes/{corrida['locacao_id']}/comprovante", headers=ciclista).json()
+    tem(comp, "trajeto", "data_hora_inicio", "data_hora_fim", "duracao_minutos", "minutos_pacote",
+        "metodo_pagamento", "pagamento_status", "tarifa_aplicada")
+
+
 def test_erros_que_a_tela_de_corrida_trata(api, equipe, ciclista):
     bike = equipe["bicicletas"][0]
 

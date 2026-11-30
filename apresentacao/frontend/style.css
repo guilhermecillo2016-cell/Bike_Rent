@@ -307,6 +307,12 @@ a{color:inherit;}
 .recibo .linha{display:flex; justify-content:space-between; gap:16px; padding:10px 0; border-bottom:1px solid var(--line); font-size:0.93rem;}
 .recibo .linha:last-child{border-bottom:none;}
 .recibo .linha span:first-child{color:var(--slate);}
+
+/* Histórico de corridas (HU 4) */
+.lista-historico{display:grid; gap:10px; margin:12px 0;}
+.lista-historico .est-card .numeros b{font-size:1rem;}
+.lista-historico .est-card:disabled{cursor:default; opacity:0.85;}
+#btn-historico-mais{width:100%;}
 .recibo .linha span:last-child{font-weight:600; text-align:right;}
 .recibo .linha.total span{color:var(--ink); font-family:'Space Grotesk', sans-serif; font-size:1.15rem; font-weight:700;}
 

@@ -179,3 +179,15 @@ test("acaoAtalhoQr: corrida leva à corrida; senão abre a câmera", () => {
   }
   assert.equal(U.acaoAtalhoQr("escaneando", false), "continuar");
 });
+
+test("trajetoDaCorrida", () => {
+  assert.equal(U.trajetoDaCorrida({ estacao_origem_nome: "Centro", estacao_destino_nome: "Praia" }), "Centro → Praia");
+  assert.equal(U.trajetoDaCorrida({ estacao_origem_nome: "Centro", estacao_destino_nome: null }), "Centro → em andamento");
+});
+
+test("situacaoDaCorrida: selo do histórico", () => {
+  assert.deepEqual(U.situacaoDaCorrida({ em_andamento: true }), { rotulo: "Em andamento", tom: "info" });
+  assert.deepEqual(U.situacaoDaCorrida({ em_andamento: false, cobranca_pendente: true, valor_total: 5 }), { rotulo: "Cobrança pendente", tom: "off" });
+  assert.deepEqual(U.situacaoDaCorrida({ em_andamento: false, cobranca_pendente: false, pagamento_status: "APROVADO", valor_total: 5 }), { rotulo: "Pago", tom: "ok" });
+  assert.deepEqual(U.situacaoDaCorrida({ em_andamento: false, cobranca_pendente: false, pagamento_status: null, valor_total: 0 }), { rotulo: "Pago com pacote", tom: "ok" });
+});
