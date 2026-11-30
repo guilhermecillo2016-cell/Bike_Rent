@@ -13,7 +13,7 @@
       href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="style.css?v=5" />
+    <link rel="stylesheet" href="style.css?v=6" />
   </head>
   <body>
     <!-- =============================================================
@@ -142,6 +142,10 @@
         <button role="tab" data-aba="pedalar" aria-selected="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="17" r="3.5" /><circle cx="18" cy="17" r="3.5" /><path d="M6 17l4-8h5l3 8M10 9H8M15 9l-2.5 4" /></svg>
           Pedalar
+        </button>
+        <button role="tab" data-aba="historico" aria-selected="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>
+          Histórico
         </button>
         <button role="tab" data-aba="pagamentos" aria-selected="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M7 15h4" /></svg>
@@ -401,6 +405,17 @@
           </div>
         </section>
 
+        <!-- ================= HISTÓRICO (HU 4) ================= -->
+        <section class="aba" id="aba-historico" role="tabpanel" hidden>
+          <h2 class="titulo-aba">Histórico de corridas</h2>
+          <p class="sub">Da mais recente para a mais antiga. Toque numa corrida para ver o comprovante.</p>
+          <div class="msg" id="historico-msg" aria-live="polite"></div>
+          <div class="lista-historico" id="historico-lista"></div>
+          <div class="vazio" id="historico-carregando" hidden>Carregando…</div>
+          <div class="vazio" id="historico-vazio" hidden>Você ainda não fez nenhuma corrida.</div>
+          <button class="btn secondary" id="btn-historico-mais" type="button" hidden>Carregar mais</button>
+        </section>
+
         <!-- ================= CONTA ================= -->
         <section class="aba" id="aba-conta" role="tabpanel" hidden>
           <h2 class="titulo-aba">Minha conta</h2>
@@ -418,8 +433,15 @@
       </main>
     </div>
 
-    <script src="js/util.js?v=5"></script>
+    <!-- Comprovante de uma corrida do histórico -->
+    <dialog id="modal-comprovante" aria-labelledby="comprovante-titulo">
+      <h2 id="comprovante-titulo">Comprovante</h2>
+      <div class="recibo" id="comprovante-recibo"></div>
+      <button class="btn" id="btn-fechar-comprovante" type="button">Fechar</button>
+    </dialog>
+
+    <script src="js/util.js?v=6"></script>
     <script src="js/app.js?v=4"></script>
-    <script src="js/ciclista.js?v=5"></script>
+    <script src="js/ciclista.js?v=6"></script>
   </body>
 </html>

@@ -181,6 +181,7 @@
       }
       if (nome === "pedalar") prepararPedalar();
       if (nome === "pagamentos") carregarPagamentos();
+      if (nome === "historico") carregarHistorico(true);
       window.scrollTo({ top: 0 });
     },
   });
@@ -892,6 +893,20 @@
     );
   }
 
+  /** Linhas do comprovante (usado na devolução e no histórico). */
+  function preencherRecibo(recibo, comp) {
+    recibo.append(
+      linhaRecibo("Trajeto", comp.trajeto),
+      linhaRecibo("Início", Util.dataHora(comp.data_hora_inicio)),
+      linhaRecibo("Fim", Util.dataHora(comp.data_hora_fim)),
+      linhaRecibo("Duração", `${comp.duracao_minutos} min`),
+      linhaRecibo("Abatido do pacote", `${comp.minutos_pacote} min`),
+      linhaRecibo("Forma de pagamento", comp.metodo_pagamento),
+    );
+    if (comp.pagamento_status) recibo.append(linhaRecibo("Situação", selo(comp.pagamento_status)));
+    recibo.append(linhaRecibo("Total cobrado", Util.moeda(comp.tarifa_aplicada), "total"));
+  }
+
   function renderConcluido(enc, comp) {
     $("concluido-sub").textContent = `Você pedalou ${Util.plural(enc.duracao_minutos, "minuto", "minutos")}. Obrigado por pedalar com a gente.`;
 
@@ -914,16 +929,7 @@
 
     const recibo = limpar($("recibo"));
     if (comp) {
-      recibo.append(
-        linhaRecibo("Trajeto", comp.trajeto),
-        linhaRecibo("Início", Util.dataHora(comp.data_hora_inicio)),
-        linhaRecibo("Fim", Util.dataHora(comp.data_hora_fim)),
-        linhaRecibo("Duração", `${comp.duracao_minutos} min`),
-        linhaRecibo("Abatido do pacote", `${comp.minutos_pacote} min`),
-        linhaRecibo("Forma de pagamento", comp.metodo_pagamento),
-      );
-      if (comp.pagamento_status) recibo.append(linhaRecibo("Situação", selo(comp.pagamento_status)));
-      recibo.append(linhaRecibo("Total cobrado", Util.moeda(comp.tarifa_aplicada), "total"));
+      preencherRecibo(recibo, comp);
     } else {
       recibo.append(
         linhaRecibo("Início", Util.dataHora(enc.data_hora_inicio)),
@@ -936,6 +942,74 @@
   }
 
   $("btn-nova-corrida").addEventListener("click", () => mostrarOcioso());
+
+  // ==================================================================
+  // HISTÓRICO DE CORRIDAS (HU 4)
+  // ==================================================================
+  const POR_PAGINA = 20;
+  const historico = { offset: 0, carregando: false };
+
+  async function carregarHistorico(reiniciar) {
+    if (historico.carregando) return;
+    if (reiniciar) {
+      historico.offset = 0;
+      limpar($("historico-lista"));
+    }
+    historico.carregando = true;
+    limparMsg($("historico-msg"));
+    $("historico-vazio").hidden = true;
+    $("btn-historico-mais").hidden = true;
+    $("historico-carregando").hidden = false;
+    const r = await api.get(`/webclient/locacoes?limite=${POR_PAGINA}&offset=${historico.offset}`);
+    $("historico-carregando").hidden = true;
+    historico.carregando = false;
+    if (!r.ok) {
+      return mostrarMsg($("historico-msg"), Util.erroTexto(r.data, "Não foi possível carregar o histórico."), "error");
+    }
+    for (const c of r.data) $("historico-lista").append(itemHistorico(c));
+    historico.offset += r.data.length;
+    $("historico-vazio").hidden = historico.offset > 0;
+    $("btn-historico-mais").hidden = r.data.length < POR_PAGINA;
+  }
+
+  function itemHistorico(c) {
+    const situacao = Util.situacaoDaCorrida(c);
+    return el(
+      "button",
+      { type: "button", class: "est-card", disabled: c.comprovante_id == null, onclick: () => abrirComprovante(c) },
+      el(
+        "div",
+        { class: "info" },
+        el("strong", { text: Util.trajetoDaCorrida(c) }),
+        el("span", { text: Util.dataHora(c.data_hora_inicio) }),
+        el("div", { class: "extra" }, el("span", { class: `selo ${situacao.tom}`, text: situacao.rotulo })),
+      ),
+      el(
+        "div",
+        { class: "numeros" },
+        el("div", {}, el("b", { text: c.duracao_minutos != null ? `${c.duracao_minutos}` : "—" }), el("small", { text: "min" })),
+        el("div", {}, el("b", { text: c.valor_total != null ? Util.moeda(c.valor_total) : "—" }), el("small", { text: "total" })),
+      ),
+    );
+  }
+
+  async function abrirComprovante(c) {
+    const r = await api.get(`/webclient/locacoes/${c.locacao_id}/comprovante`);
+    if (!r.ok) {
+      return mostrarMsg($("historico-msg"), Util.erroTexto(r.data, "Não foi possível abrir o comprovante."), "error");
+    }
+    preencherRecibo(limpar($("comprovante-recibo")), r.data);
+    const caixa = $("modal-comprovante");
+    if (typeof caixa.showModal === "function") caixa.showModal();
+    else caixa.setAttribute("open", "");
+  }
+
+  $("btn-historico-mais").addEventListener("click", () => carregarHistorico(false));
+  $("btn-fechar-comprovante").addEventListener("click", () => {
+    const caixa = $("modal-comprovante");
+    if (typeof caixa.close === "function") caixa.close();
+    else caixa.removeAttribute("open");
+  });
   $("btn-ver-estacoes").addEventListener("click", () => abas.selecionar("estacoes"));
 
   // ==================================================================
