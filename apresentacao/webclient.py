@@ -43,7 +43,7 @@ from dominio.pagamento import service as pagamento_service
 from dominio.estacao.schemas import EstacaoPublic
 from dominio.estacao import service as estacao_service
 from dominio.estacao import disponibilidade
-from dominio.estacao.schemas_disponibilidade import EstacaoDisponibilidade
+from dominio.estacao.schemas_disponibilidade import EstacaoDisponibilidade, RotaEstacao
 
 from dominio.locacao.schemas import (
     LocacaoCreate,
@@ -212,6 +212,18 @@ def estacoes_proximas_com_vaga(
 ):
     # Extensão 7a do UC1 (consumida pela [B5]): devolução em estação sem vaga.
     return disponibilidade.proximas_com_vaga(lat, lng, n)
+
+@router.get(
+    "/estacoes/{estacao_id}/rota",
+    response_model=RotaEstacao,
+    responses={400: {"description": "Coordenada inválida"},
+               404: {"description": "Estação não encontrada"},
+               409: {"description": "Estação não operacional (bloqueada ou em manutenção)"}},
+)
+def rota_ate_a_estacao(estacao_id: int, lat: float = Query(...), lng: float = Query(...)):
+    """HU 3 (RF-05): distância, tempo estimado e geometria até a estação."""
+    return disponibilidade.rota_ate_estacao(lat, lng, estacao_id)
+
 
 @router.get("/pacotes/catalogo", response_model=list[ItemCatalogo])
 def catalogo_pacotes():
