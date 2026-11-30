@@ -209,3 +209,11 @@ class RepositorioRedistribuicao(Repositorio["RedistribuicaoFrota"]):
         """Bloco tudo-ou-nada da transferência ([A18]): o que for gravado
         dentro dele vale junto ou não vale nada. Reserva as estações e as
         bicicletas do lote contra outra transferência simultânea."""
+
+
+from dominio.relatorio.relatorio_analitico import FonteDeMetricas  # noqa: E402
+
+
+class RepositorioRelatorio(FonteDeMetricas):
+    """Números agregados do relatório analítico ([A19]). Não persiste nada:
+    o RelatorioAnalitico é calculado sob demanda (nota do diagrama)."""
