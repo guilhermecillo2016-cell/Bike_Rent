@@ -38,6 +38,7 @@ from servicos_tecnicos.banco_de_dados import repository_estacao
 from servicos_tecnicos.banco_de_dados import repository_locacao
 from servicos_tecnicos.banco_de_dados import repository_pagamento
 from servicos_tecnicos.banco_de_dados.enums import StatusPagamento, TipoPagamento
+from dominio.tempo import FUSO_LOCAL
 
 A, B = 1, 2
 
@@ -62,21 +63,21 @@ def _montar():
         p.data_hora = pago_em
 
     aprovado, recusado = StatusPagamento.APROVADO, StatusPagamento.RECUSADO
-    locacao(1, A, datetime(2026, 10, 1, 8, 10), 4.0, aprovado, datetime(2026, 10, 1, 8, 50))
-    locacao(1, A, datetime(2026, 10, 1, 8, 40), 6.0, aprovado, datetime(2026, 10, 1, 9, 10))
-    locacao(2, A, datetime(2026, 10, 1, 17, 5), 2.0, aprovado, datetime(2026, 10, 1, 17, 30))
-    locacao(4, B, datetime(2026, 10, 2, 17, 30), 10.0, recusado, datetime(2026, 10, 2, 17, 50))
-    locacao(4, B, datetime(2026, 10, 2, 17, 45), 5.0, aprovado, datetime(2026, 10, 2, 18, 0))
-    locacao(4, B, datetime(2026, 10, 3, 9, 0), 3.0, aprovado, datetime(2026, 10, 3, 9, 20))
-    locacao(3, A, datetime(2026, 9, 15, 12, 0), 8.0, aprovado, datetime(2026, 9, 15, 12, 30))
+    locacao(1, A, datetime(2026, 10, 1, 8, 10, tzinfo=FUSO_LOCAL), 4.0, aprovado, datetime(2026, 10, 1, 8, 50, tzinfo=FUSO_LOCAL))
+    locacao(1, A, datetime(2026, 10, 1, 8, 40, tzinfo=FUSO_LOCAL), 6.0, aprovado, datetime(2026, 10, 1, 9, 10, tzinfo=FUSO_LOCAL))
+    locacao(2, A, datetime(2026, 10, 1, 17, 5, tzinfo=FUSO_LOCAL), 2.0, aprovado, datetime(2026, 10, 1, 17, 30, tzinfo=FUSO_LOCAL))
+    locacao(4, B, datetime(2026, 10, 2, 17, 30, tzinfo=FUSO_LOCAL), 10.0, recusado, datetime(2026, 10, 2, 17, 50, tzinfo=FUSO_LOCAL))
+    locacao(4, B, datetime(2026, 10, 2, 17, 45, tzinfo=FUSO_LOCAL), 5.0, aprovado, datetime(2026, 10, 2, 18, 0, tzinfo=FUSO_LOCAL))
+    locacao(4, B, datetime(2026, 10, 3, 9, 0, tzinfo=FUSO_LOCAL), 3.0, aprovado, datetime(2026, 10, 3, 9, 20, tzinfo=FUSO_LOCAL))
+    locacao(3, A, datetime(2026, 9, 15, 12, 0, tzinfo=FUSO_LOCAL), 8.0, aprovado, datetime(2026, 9, 15, 12, 30, tzinfo=FUSO_LOCAL))
 
-    pacote_comprado = PacoteMinutos(30, datetime(2026, 11, 1), usuario=cid, id_pacote=1)
+    pacote_comprado = PacoteMinutos(30, datetime(2026, 11, 1, tzinfo=FUSO_LOCAL), usuario=cid, id_pacote=1)
     pacote = repository_pagamento.create(30.0, TipoPagamento.CARTAO_CREDITO, pacote=pacote_comprado)
     pacote.status = aprovado
-    pacote.data_hora = datetime(2026, 10, 2, 10, 0)
+    pacote.data_hora = datetime(2026, 10, 2, 10, 0, tzinfo=FUSO_LOCAL)
 
-    for bicicleta, quando in ((1, datetime(2026, 10, 1, 18, 0)), (1, datetime(2026, 10, 2, 8, 0)),
-                              (4, datetime(2026, 10, 3, 9, 30)), (3, datetime(2026, 9, 10, 10, 0))):
+    for bicicleta, quando in ((1, datetime(2026, 10, 1, 18, 0, tzinfo=FUSO_LOCAL)), (1, datetime(2026, 10, 2, 8, 0, tzinfo=FUSO_LOCAL)),
+                              (4, datetime(2026, 10, 3, 9, 30, tzinfo=FUSO_LOCAL)), (3, datetime(2026, 9, 10, 10, 0, tzinfo=FUSO_LOCAL))):
         repository_avaria.create(memoria.bicicletas[bicicleta], cid, "defeito").data_hora = quando
 
 
@@ -223,7 +224,7 @@ class FiltroDeEstacaoTests(RelatorioTestCase):
         for hora in (18, 7):
             repository_locacao.create(
                 Usuario("Cid", "cid@x.com"), memoria.bicicletas[1], centro
-            ).data_hora_inicio = datetime(2026, 10, 1, hora, 0)
+            ).data_hora_inicio = datetime(2026, 10, 1, hora, 0, tzinfo=FUSO_LOCAL)
         pico = service.gerar_relatorio().horarios_pico[0]
         self.assertEqual((pico.hora_pico, pico.locacoes_na_hora_pico), (7, 1))
 
