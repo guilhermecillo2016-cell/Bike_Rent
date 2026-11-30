@@ -33,6 +33,7 @@ from servicos_tecnicos.banco_de_dados import (
     repository_locacao,
     repository_pacote,
     repository_pagamento,
+    repository_redistribuicao,
     repository_usuario,
 )
 from servicos_tecnicos.banco_de_dados.enums import (
@@ -58,6 +59,7 @@ PARES = [
     (repositorios.RepositorioAvaria, repository_avaria, "avaria"),
     (repositorios.RepositorioComprovante, repository_comprovante, "comprovante"),
     (repositorios.RepositorioAuditoria, repository_auditoria, "auditoria"),
+    (repositorios.RepositorioRedistribuicao, repository_redistribuicao, "redistribuicao"),
 ]
 
 
@@ -67,6 +69,7 @@ def _memoria_limpa():
         memoria.usuarios, memoria.estacoes, memoria.bicicletas, memoria.pacotes,
         memoria.cartoes, memoria.locacoes, memoria.pagamentos, memoria.avarias,
         memoria.comprovantes, memoria.eventos_auditoria,
+        memoria.redistribuicoes, memoria.redistribuicao_itens,
     )
     for c in colecoes:
         c.clear()

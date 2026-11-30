@@ -45,6 +45,13 @@ comprovantes: dict[int, "object"] = {}
 # id do evento -> EventoAuditoria
 eventos_auditoria: dict[int, "object"] = {}
 
+# id da redistribuição -> RedistribuicaoFrota
+redistribuicoes: dict[int, "object"] = {}
+
+# Tabela de associação REDISTRIBUICAO_ITEM: pares
+# (id da redistribuição, id da bicicleta); o par é a chave primária.
+redistribuicao_itens: set[tuple[int, int]] = set()
+
 # Contador de ids inteiros por coleção (1, 2, 3, ...), no lugar da
 # sequência/auto-incremento que um banco real faria.
 _contadores = defaultdict(lambda: itertools.count(1))
