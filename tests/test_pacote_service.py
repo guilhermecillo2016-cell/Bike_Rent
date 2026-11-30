@@ -5,7 +5,7 @@ import pytest
 from fastapi import HTTPException, status
 
 from dominio.pacote.service import CATALOGO_PACOTES, PacoteService
-from servicos_tecnicos.banco_de_dados.enums import StatusPagamento
+from servicos_tecnicos.banco_de_dados.enums import StatusPagamento, TipoPagamento
 from dominio.pacote.pacote_minutos import PacoteMinutos
 from dominio.usuario.usuario import Usuario
 from servicos_tecnicos.banco_de_dados import memoria
@@ -45,9 +45,15 @@ class FakePagamentoService:
         if not self.tem_cartao:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="sem cartão")
 
-    def cobrar_pacote(self, email, valor, pacote_id):
+    def exigir_cartao_debito(self, email):
+        if not self.tem_cartao:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="sem débito")
+
+    def cobrar_pacote(self, email, valor, pacote_id, tipo=TipoPagamento.CARTAO_CREDITO):
         self.cobrancas.append((email, valor, pacote_id))
-        return SimpleNamespace(status=self.resultado)
+        return SimpleNamespace(
+            id=len(self.cobrancas), status=self.resultado, valor=valor, tipo=tipo
+        )
 
 
 @pytest.fixture(autouse=True)
@@ -133,6 +139,22 @@ def test_compra_sem_cartao_levanta_400_e_nao_cria_pacote(repo):
         service.comprar_pacote(EMAIL, 1)
     assert codigo(exc) == status.HTTP_400_BAD_REQUEST
     assert repo.itens == {}
+
+
+def test_compra_no_debito_sem_cartao_levanta_400_e_nao_cria_pacote(repo):
+    pagamentos = FakePagamentoService(tem_cartao=False)
+    service = PacoteService(pagamentos, pacote_repo=repo, relogio=lambda: AGORA)
+    with pytest.raises(HTTPException) as exc:
+        service.comprar_pacote(EMAIL, 1, TipoPagamento.CARTAO_DEBITO)
+    assert codigo(exc) == status.HTTP_400_BAD_REQUEST
+    assert repo.itens == {} and pagamentos.cobrancas == []
+
+
+def test_compra_no_pix_nao_exige_cartao(repo):
+    pagamentos = FakePagamentoService(StatusPagamento.PENDENTE, tem_cartao=False)
+    service = PacoteService(pagamentos, pacote_repo=repo, relogio=lambda: AGORA)
+    pacote, pagamento = service.comprar_pacote(EMAIL, 1, TipoPagamento.PIX)
+    assert pagamento.status == StatusPagamento.PENDENTE and not pacote.ativo
 
 
 # --- saldo_minutos ----------------------------------------------------

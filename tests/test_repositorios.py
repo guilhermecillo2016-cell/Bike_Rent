@@ -249,8 +249,8 @@ class _PagamentosAprovados:
     def exigir_cartao_credito(self, email):
         return None
 
-    def cobrar_pacote(self, email, valor, pacote_id):
-        pagamento = Pagamento(valor, TipoPagamento.CARTAO_CREDITO)
+    def cobrar_pacote(self, email, valor, pacote_id, tipo=TipoPagamento.CARTAO_CREDITO):
+        pagamento = Pagamento(valor, tipo)
         pagamento.aprovar()
         return pagamento
 
