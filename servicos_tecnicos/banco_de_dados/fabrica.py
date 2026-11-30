@@ -2,9 +2,11 @@
 servicos_tecnicos/banco_de_dados/fabrica.py
 ---------------------------------------------
 Fábrica dos repositórios ([A13]): devolve o conjunto de repositórios que os
-services usam. Por enquanto só existe a implementação em memória; a escolha
-pela variável de ambiente `PERSISTENCIA` (memória ou PostgreSQL) entra na
-[A16].
+services usam. A variável de ambiente `PERSISTENCIA` escolhe a implementação
+([A16]): `memoria` (padrão) ou `postgres`. No modo postgres, os campos que já
+têm repositório relacional usam o PostgreSQL e os demais continuam em memória
+até a trilha dona fazer o seu ([A17], [B19], [C16]). O pacote postgres (e o
+SQLAlchemy) só é importado nesse modo.
 
 Uso nos services:
 
@@ -15,6 +17,8 @@ Uso nos services:
 dublês em testes); `definir_repositorios(None)` volta ao padrão em memória.
 """
 
+import dataclasses
+import os
 from dataclasses import dataclass
 from typing import Optional
 
@@ -82,18 +86,41 @@ def repositorios_em_memoria() -> Repositorios:
     )
 
 
+MODOS = ("memoria", "postgres")
+
+
+def persistencia() -> str:
+    """Valor de PERSISTENCIA (padrão `memoria`); outro valor é erro."""
+    modo = (os.getenv("PERSISTENCIA") or "memoria").strip().lower()
+    if modo not in MODOS:
+        raise ValueError(f"PERSISTENCIA deve ser um de {MODOS}, não {modo!r}")
+    return modo
+
+
+def repositorios_postgres() -> Repositorios:
+    """Os relacionais que existem; o resto em memória. Exige DATABASE_URL."""
+    from servicos_tecnicos.banco_de_dados.postgres.conexao import url_do_banco
+    from servicos_tecnicos.banco_de_dados.postgres.repositorios import implementacoes
+
+    url_do_banco()  # ConfiguracaoAusente se faltar DATABASE_URL
+    return dataclasses.replace(repositorios_em_memoria(), **implementacoes())
+
+
 _atual: Optional[Repositorios] = None
 
 
 def repositorios() -> Repositorios:
-    """O conjunto em uso (padrão: memória, criado na primeira chamada)."""
+    """O conjunto em uso, criado na primeira chamada conforme PERSISTENCIA."""
     global _atual
     if _atual is None:
-        _atual = repositorios_em_memoria()
+        if persistencia() == "postgres":
+            _atual = repositorios_postgres()
+        else:
+            _atual = repositorios_em_memoria()
     return _atual
 
 
 def definir_repositorios(conjunto: Optional[Repositorios]) -> None:
-    """Troca o conjunto em uso; None volta ao padrão em memória."""
+    """Troca o conjunto em uso; None volta ao padrão (conforme PERSISTENCIA)."""
     global _atual
     _atual = conjunto

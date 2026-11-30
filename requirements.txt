@@ -11,6 +11,11 @@ passlib[bcrypt]
 bcrypt==4.0.1        # passlib 1.7.4 é incompatível com bcrypt>=4.1 (bug conhecido)
 python-jose[cryptography]
 
+# PostgreSQL ([A16]): PERSISTENCIA=postgres
+SQLAlchemy>=2,<3
+alembic
+psycopg[binary]
+
 #testes
 pytest
 httpx

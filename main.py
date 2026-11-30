@@ -7,10 +7,15 @@ Apresentação (WebClient e AdminWeb) e serve o front-end estático.
 Rodar:
     uvicorn main:app --reload
 
+Persistência: PERSISTENCIA=memoria (padrão) ou PERSISTENCIA=postgres com
+DATABASE_URL (veja README, "Como rodar com PostgreSQL"). No modo postgres, a
+conexão é testada ao subir a aplicação.
+
 Depois acesse http://127.0.0.1:8000/ (site do ciclista) e
 http://127.0.0.1:8000/gestao.html (área administrativa).
 """
 
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -23,8 +28,27 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from servicos_tecnicos.exceptions import registrar_exception_handlers
 from apresentacao import webclient, adminweb, iot, pix
+from servicos_tecnicos.banco_de_dados import fabrica
 
-app = FastAPI(title="Rota — Bike Sharing API")
+
+def iniciar_persistencia() -> str:
+    """Lê PERSISTENCIA; no modo postgres testa a conexão (falha cedo se o
+    banco não responde). Devolve o modo em uso."""
+    modo = fabrica.persistencia()
+    if modo == "postgres":
+        from servicos_tecnicos.banco_de_dados.postgres.conexao import verificar_conexao
+
+        verificar_conexao()
+    return modo
+
+
+@asynccontextmanager
+async def ciclo_de_vida(_app):
+    iniciar_persistencia()
+    yield
+
+
+app = FastAPI(title="Rota — Bike Sharing API", lifespan=ciclo_de_vida)
 registrar_exception_handlers(app)
 
 app.include_router(webclient.router)

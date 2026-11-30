@@ -82,3 +82,18 @@ RN-11 - Acesso Analítico: O acesso aos painéis de relatórios estratégicos (r
 
 3º Vincular Método de Pagamento
 - Como um ciclista autenticado, eu quero cadastrar os dados do meu cartão de crédito ou débito na minha conta, de forma que eu tenha uma forma de pagamento tokenizada e pronta para futuras cobranças de corridas.
+
+#Como rodar com PostgreSQL
+
+Sem configurar nada, o sistema guarda os dados em memória (PERSISTENCIA=memoria). Para usar o PostgreSQL:
+
+1. Instale o PostgreSQL (instalador oficial em https://www.postgresql.org/download/; quem preferir Docker pode usar o `docker-compose.yml`, que é opcional).
+2. Crie o banco: `createdb -U postgres bike_rent` (ou pelo pgAdmin, um banco chamado `bike_rent`).
+3. Copie `.env.example` para `.env` e troque `SUA_SENHA_AQUI` pela senha do seu usuário do PostgreSQL. O `.env` não vai para o git.
+4. Instale as dependências: `pip install -r requirements.txt`.
+5. Crie as tabelas: `alembic upgrade head` (na raiz do projeto).
+6. No `.env`, defina `PERSISTENCIA=postgres`.
+7. Suba o sistema: `uvicorn main:app --reload`. A conexão é testada ao subir; se o banco não responder, a aplicação avisa e não sobe.
+
+Testes: `python -m pytest` roda tudo em memória. Os testes de banco usam um banco separado, `bike_rent_test` (crie com `createdb -U postgres bike_rent_test`), na mesma conexão do `.env`; sem `DATABASE_URL` eles são ignorados.
+
