@@ -38,6 +38,9 @@ from servicos_tecnicos.banco_de_dados.postgres.tabelas import (
     usuario as t_usuario,
 )
 from servicos_tecnicos.banco_de_dados.repositorios import (
+    CORRIDA_OU_PACOTE,
+    CPF_JA_CADASTRADO,
+    EMAIL_JA_CADASTRADO,
     RepositorioCartao,
     RepositorioPacote,
     RepositorioPagamento,
@@ -46,9 +49,13 @@ from servicos_tecnicos.banco_de_dados.repositorios import (
 
 # restrição UNIQUE violada -> mensagem da versão em memória (usuario_service)
 _DUPLICADO = {
-    "uq_usuario_email": "Já existe uma conta com esse e-mail",
-    "uq_usuario_cpf": "Já existe uma conta com esse CPF",
+    "uq_usuario_email": EMAIL_JA_CADASTRADO,
+    "uq_usuario_cpf": CPF_JA_CADASTRADO,
 }
+
+
+def _restricao(erro: IntegrityError):
+    return getattr(getattr(erro.orig, "diag", None), "constraint_name", None)
 
 
 class CarregadorDeUsuarios:
@@ -159,7 +166,7 @@ class RepositorioUsuarioPostgres(RepositorioUsuario):
                 else:
                     c.execute(update(t_usuario).where(t_usuario.c.id == usuario.id_usuario).values(**valores))
         except IntegrityError as erro:
-            restricao = getattr(getattr(erro.orig, "diag", None), "constraint_name", None)
+            restricao = _restricao(erro)
             if restricao in _DUPLICADO:
                 raise RequisicaoInvalida(_DUPLICADO[restricao]) from erro
             raise
@@ -322,13 +329,18 @@ class RepositorioPagamentoPostgres(RepositorioPagamento):
             "expira_em": pagamento.expira_em, "data_hora": pagamento.data_hora,
             "locacao_id": pagamento.locacao_id, "pacote_id": pagamento.pacote_id,
         }
-        with unidade_de_trabalho() as c:
-            if pagamento.id_pagamento is None:
-                pagamento.id_pagamento = c.execute(
-                    insert(t_pagamento).values(**valores).returning(t_pagamento.c.id)
-                ).scalar_one()
-            else:
-                c.execute(update(t_pagamento).where(t_pagamento.c.id == pagamento.id_pagamento).values(**valores))
+        try:
+            with unidade_de_trabalho() as c:
+                if pagamento.id_pagamento is None:
+                    pagamento.id_pagamento = c.execute(
+                        insert(t_pagamento).values(**valores).returning(t_pagamento.c.id)
+                    ).scalar_one()
+                else:
+                    c.execute(update(t_pagamento).where(t_pagamento.c.id == pagamento.id_pagamento).values(**valores))
+        except IntegrityError as erro:
+            if _restricao(erro) == "ck_pagamento_corrida_ou_pacote":
+                raise RequisicaoInvalida(CORRIDA_OU_PACOTE) from erro  # mesmo 400 da memória
+            raise
         self._carregar.mapa.pagamentos[pagamento.id_pagamento] = pagamento
         return pagamento
 

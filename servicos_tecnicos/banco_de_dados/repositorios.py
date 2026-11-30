@@ -40,6 +40,12 @@ if TYPE_CHECKING:
 
 T = TypeVar("T")
 
+# Regras que TODA implementação garante ao salvar ([B18], testes de contrato
+# em tests/contrato_repositorios/), com o mesmo erro 400 do domínio:
+EMAIL_JA_CADASTRADO = "Já existe uma conta com esse e-mail"
+CPF_JA_CADASTRADO = "Já existe uma conta com esse CPF"
+CORRIDA_OU_PACOTE = "Informe exatamente um entre locacao_id e pacote_id"
+
 
 class Repositorio(ABC, Generic[T]):
     """Contrato comum. Mudou o objeto? Chame `salvar(obj)` (ver o módulo)."""
@@ -54,7 +60,9 @@ class Repositorio(ABC, Generic[T]):
 
 
 class RepositorioUsuario(Repositorio["Usuario"]):
-    """`id_usuario` é a chave (USUARIO.ID); e-mail e CPF são únicos."""
+    """`id_usuario` é a chave (USUARIO.ID); e-mail e CPF são únicos: salvar
+    um segundo usuário com o mesmo e-mail ou CPF dá 400
+    (EMAIL_JA_CADASTRADO / CPF_JA_CADASTRADO)."""
 
     @abstractmethod
     def create(self, usuario: "Usuario") -> "Usuario": ...
@@ -128,6 +136,9 @@ class RepositorioPacote(Repositorio["PacoteMinutos"]):
 
 
 class RepositorioPagamento(Repositorio["Pagamento"]):
+    """Um pagamento paga uma corrida OU um pacote ({xor} do diagrama): salvar
+    sem nenhum dos dois, ou com os dois, dá 400 (CORRIDA_OU_PACOTE)."""
+
     @abstractmethod
     def create(
         self, valor: float, tipo: "TipoPagamento", locacao: Optional["Locacao"] = None,
