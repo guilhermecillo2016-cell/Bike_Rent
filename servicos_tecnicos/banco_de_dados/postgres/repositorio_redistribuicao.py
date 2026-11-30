@@ -6,9 +6,8 @@ REDISTRIBUICAO_FROTA e um item por bicicleta do lote em REDISTRIBUICAO_ITEM
 (tabela de associação, PK composta).
 
 As estações e bicicletas vêm do mesmo mapa de identidade dos outros
-repositórios. O operador é procurado pelo id no repositório de usuários em uso:
-enquanto USUARIO não está no PostgreSQL ([C16]), os usuários ficam em memória
-e somem quando a aplicação reinicia.
+repositórios; o operador, do repositório de usuários (USUARIO, [C16]), pela
+FK OPERADOR_ID.
 """
 
 from contextlib import contextmanager
@@ -138,10 +137,7 @@ class RepositorioRedistribuicaoPostgres(RepositorioRedistribuicao):
     def _operador(operador_id: int):
         from servicos_tecnicos.banco_de_dados.fabrica import repositorios
 
-        for usuario in repositorios().usuario.list_all():
-            if usuario.id_usuario == operador_id:
-                return usuario
-        raise OperadorNaoEncontrado(
-            f"Usuário {operador_id} não encontrado: a tabela USUARIO ainda não está "
-            "no PostgreSQL ([C16]) e os usuários em memória somem ao reiniciar"
-        )
+        usuario = repositorios().usuario.get_by_id(operador_id)
+        if usuario is None:
+            raise OperadorNaoEncontrado(f"Usuário {operador_id} não encontrado")
+        return usuario

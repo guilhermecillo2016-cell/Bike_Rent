@@ -219,11 +219,10 @@ def test_derivados_de_redistribuicao_por_sql_no_postgres(banco_teste):
 
     with banco_teste.begin() as c:
         c.execute(text("TRUNCATE redistribuicao_item, redistribuicao_frota, evento_auditoria, "
-                       "bicicleta, estacao RESTART IDENTITY CASCADE"))
-    olga = Usuario("Olga", "olga@x.com", papel=PapelUsuario.OPERADOR_CAMPO)
-    fabrica.repositorios_em_memoria().usuario.salvar(olga)
+                       "bicicleta, estacao, usuario RESTART IDENTITY CASCADE"))
     repos = dataclasses.replace(fabrica.repositorios_em_memoria(), **implementacoes())
     fabrica.definir_repositorios(repos)
+    olga = repos.usuario.create(Usuario("Olga", "olga@x.com", papel=PapelUsuario.OPERADOR_CAMPO))
     a = repos.estacao.create("A", "Rua", 0, 0, 5)
     b = repos.estacao.create("B", "Rua", 0, 0, 5)
     bikes = [repos.bicicleta.create(a) for _ in range(3)]
@@ -235,9 +234,10 @@ def test_derivados_de_redistribuicao_por_sql_no_postgres(banco_teste):
             a.redistribuicoes_destino.contar()) == (3, 3, 0)
     assert [r.id for r in a.redistribuicoes_origem.listar(limite=2, deslocamento=1)] == [2, 3]
     assert [r.id for r in bikes[1].redistribuicoes.listar()] == [2]
+    assert olga.redistribuicoes.contar() == 3  # Usuario.redistribuicoes por SQL ([C16])
     assert a.locacoes_origem.contar() == 0  # sem tabela ainda: provedor em memória
 
     with banco_teste.begin() as c:
         c.execute(text("TRUNCATE redistribuicao_item, redistribuicao_frota, evento_auditoria, "
-                       "bicicleta, estacao RESTART IDENTITY CASCADE"))
+                       "bicicleta, estacao, usuario RESTART IDENTITY CASCADE"))
     memoria.usuarios.clear()

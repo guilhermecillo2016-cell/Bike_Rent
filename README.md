@@ -95,7 +95,7 @@ Sem configurar nada, o sistema guarda os dados em memória (PERSISTENCIA=memoria
 6. No `.env`, defina `PERSISTENCIA=postgres`.
 7. Suba o sistema: `uvicorn main:app --reload`. A conexão é testada ao subir; se o banco não responder, a aplicação avisa e não sobe.
 
-O que já fica no banco: estações, bicicletas, auditoria e redistribuições (trilha A). Usuários, cartões, pacotes, locações, pagamentos, comprovantes e avarias continuam em memória até as trilhas B e C fazerem as suas tabelas; por isso, ao reiniciar, é preciso cadastrar de novo administrador e operadores.
+O que já fica no banco: estações, bicicletas, auditoria e redistribuições (trilha A) e usuários, cartões, pacotes e pagamentos (trilha C). Locações, comprovantes e avarias continuam em memória até a trilha B fazer as suas tabelas ([B19]).
 
 Testes: `python -m pytest` roda tudo em memória. Os testes de banco usam um banco separado, `bike_rent_test` (crie com `createdb -U postgres bike_rent_test`), na mesma conexão do `.env`; sem `DATABASE_URL` eles são ignorados.
 

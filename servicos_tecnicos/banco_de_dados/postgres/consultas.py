@@ -8,7 +8,7 @@ dono deles.
 
 Relações com consulta SQL: as que leem tabelas que já existem no PostgreSQL.
 As demais usam o provedor em memória enquanto a tabela delas não existe
-(locacao e reporte_avaria: [B19]; Usuario: [C16]).
+(locacao e reporte_avaria: [B19]).
 """
 
 from typing import Callable, Optional
@@ -55,6 +55,10 @@ class ConsultasPostgres(ProvedorDeConsultas):
             ),
             "Estacao.redistribuicoes_destino": lambda e: ColecaoSQL(
                 select(t_redistribuicao.c.id).where(t_redistribuicao.c.estacao_destino_id == e.id),
+                t_redistribuicao.c.id, carregar,
+            ),
+            "Usuario.redistribuicoes": lambda u: ColecaoSQL(
+                select(t_redistribuicao.c.id).where(t_redistribuicao.c.operador_id == u.id_usuario),
                 t_redistribuicao.c.id, carregar,
             ),
             "Bicicleta.redistribuicoes": lambda b: ColecaoSQL(
