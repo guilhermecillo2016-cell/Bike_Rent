@@ -9,7 +9,7 @@ chamado pelos services depois de alterar um objeto.
 import ast
 import dataclasses
 import inspect
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -158,7 +158,7 @@ def test_usuario_salvar_usa_o_email_como_chave():
 def _cartao(token="tok_1", apelido="pessoal"):
     return Cartao(
         token=token, ultimos_digitos="1234", bandeira="VISA", nome_titular="Ana",
-        validade="12/30", tipo="CARTAO_CREDITO", apelido=apelido,
+        validade=date(2030, 12, 31), tipo="CARTAO_CREDITO", apelido=apelido,
     )
 
 

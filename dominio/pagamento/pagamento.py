@@ -5,9 +5,12 @@ Classe `Pagamento` do diagrama: paga uma corrida OU a compra de um pacote.
 """
 
 from datetime import datetime
+from decimal import Decimal
 from typing import TYPE_CHECKING, Optional
 
+from dominio.dinheiro import dinheiro
 from dominio.erros import ConflitoDeRegra
+from dominio.tempo import agora, como_utc
 from servicos_tecnicos.banco_de_dados.enums import StatusPagamento, TipoPagamento
 
 if TYPE_CHECKING:
@@ -33,7 +36,7 @@ class Pagamento:
 
     def __init__(
         self,
-        valor: float,
+        valor: Decimal,
         tipo: TipoPagamento,
         *,
         locacao: Optional["Locacao"] = None,
@@ -44,15 +47,15 @@ class Pagamento:
         id_pagamento: Optional[int] = None,
     ):
         self.id_pagamento = id_pagamento
-        self.valor = valor
+        self.valor = dinheiro(valor)
         self.tipo = tipo
-        self.data_hora = datetime.now()
+        self.data_hora = agora()
         self.status = StatusPagamento.PENDENTE
         self.locacao = locacao
         self.pacote = pacote
         self.token_cartao = token_cartao
         self.qr_code_pix = qr_code_pix
-        self.expira_em = expira_em
+        self.expira_em = como_utc(expira_em)
 
     def __repr__(self) -> str:
         return (
@@ -107,7 +110,7 @@ class Pagamento:
             self.tipo == TipoPagamento.PIX
             and self.status == StatusPagamento.PENDENTE
             and self.expira_em is not None
-            and self.expira_em <= agora
+            and self.expira_em <= como_utc(agora)
         ):
             self.cancelar()
         return self.status

@@ -9,8 +9,8 @@ dígitos).
 `RepositorioCartaoMemoria` implementa a interface `RepositorioCartao`
 ([A13]). As funções de módulo continuam existindo como fachada da instância
 padrão (`padrao`). Os cartões ficam agrupados por e-mail do dono até a [C15]
-ligar Cartao ao Usuario por objeto; o token identifica o cartão até a [A23]
-trazer `id_cartao`.
+ligar Cartao ao Usuario por objeto. `id_cartao` é gerado ao vincular
+([A23]); o token continua sendo a chave usada pela API.
 """
 
 from typing import Optional
@@ -23,6 +23,8 @@ from dominio.pagamento.cartao import Cartao
 class RepositorioCartaoMemoria(RepositorioCartao):
 
     def add_cartao(self, email_usuario: str, cartao: Cartao) -> Cartao:
+        if cartao.id_cartao is None:
+            cartao.id_cartao = memoria.proximo_id("cartoes")
         memoria.cartoes.setdefault(email_usuario, []).append(cartao)
         return cartao
 

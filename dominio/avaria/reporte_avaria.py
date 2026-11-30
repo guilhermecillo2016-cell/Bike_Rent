@@ -7,6 +7,7 @@ Classe `ReporteAvaria` do diagrama: avaria reportada por um ciclista.
 from datetime import datetime
 from typing import TYPE_CHECKING, Optional
 
+from dominio.tempo import agora
 from servicos_tecnicos.banco_de_dados.enums import StatusAvaria
 
 if TYPE_CHECKING:
@@ -34,7 +35,7 @@ class ReporteAvaria:
         self.bicicleta = bicicleta
         self.usuario = usuario
         self.descricao = descricao
-        self.data_hora = datetime.now()
+        self.data_hora = agora()
         self.status = StatusAvaria.PENDENTE
 
     def __repr__(self) -> str:

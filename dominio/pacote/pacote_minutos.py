@@ -7,6 +7,8 @@ Classe `PacoteMinutos` do diagrama: pacote de minutos comprado pelo usuário.
 from datetime import datetime
 from typing import TYPE_CHECKING, Optional
 
+from dominio.tempo import como_utc
+
 if TYPE_CHECKING:
     from dominio.usuario.usuario import Usuario
 
@@ -28,7 +30,7 @@ class PacoteMinutos:
         self.usuario = usuario
         self.minutos_totais = minutos
         self.minutos_restantes = minutos
-        self.data_validade = validade
+        self.data_validade = como_utc(validade)
         # False até o pagamento da compra ser aprovado
         self.ativo = False
 
@@ -53,7 +55,9 @@ class PacoteMinutos:
 
     def atualizar_situacao(self, agora: datetime) -> None:
         """Pacote ativo que venceu ou zerou passa a ativo=False."""
-        if self.ativo and (self.minutos_restantes <= 0 or self.data_validade <= agora):
+        if self.ativo and (
+            self.minutos_restantes <= 0 or self.data_validade <= como_utc(agora)
+        ):
             self.ativo = False
 
     def consumir(self, minutos: int, agora: datetime) -> int:

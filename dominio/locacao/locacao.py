@@ -6,7 +6,11 @@ Classe `Locacao` do diagrama: a corrida. A tarifa (RN-04) é regra dela.
 
 import os
 from datetime import datetime
+from decimal import Decimal
 from typing import TYPE_CHECKING, ClassVar, Optional
+
+from dominio.dinheiro import ZERO, dinheiro
+from dominio.tempo import agora as agora_utc, como_utc
 
 if TYPE_CHECKING:
     from dominio.bicicleta.bicicleta import Bicicleta
@@ -38,12 +42,12 @@ class Locacao:
         self.bicicleta = bicicleta
         self.estacao_origem = origem
         self.estacao_destino: Optional["Estacao"] = None
-        self.data_hora_inicio = data_hora_inicio or datetime.now()
+        self.data_hora_inicio = como_utc(data_hora_inicio) or agora_utc()
         self.data_hora_fim: Optional[datetime] = None
         self.duracao_minutos: Optional[int] = None
         # minutos abatidos do pacote; valor_total cobre só o excedente (RN-04/RN-05)
         self.minutos_pacote = 0
-        self.valor_total: Optional[float] = None
+        self.valor_total: Optional[Decimal] = None
         self.em_andamento = True
 
     def __repr__(self) -> str:
@@ -77,11 +81,12 @@ class Locacao:
     # Tarifa (RN-04): absorvida pela Locação, sem entidade própria.
     #   valor = VALOR_BASE + minutos_a_cobrar * VALOR_POR_MINUTO
     # Minuto iniciado conta como cheio; sem nada a cobrar (0 minutos, ex.:
-    # pacote cobriu tudo) o valor é 0.0 e o valor base NÃO é cobrado.
+    # pacote cobriu tudo) o valor é 0.00 e o valor base NÃO é cobrado.
+    # Valores em Decimal com 2 casas (NUMERIC(10,2), [A23]).
     # Configurável por TARIFA_VALOR_BASE e TARIFA_VALOR_POR_MINUTO.
     # ------------------------------------------------------------------
-    VALOR_BASE: ClassVar[float] = float(os.getenv("TARIFA_VALOR_BASE", "3.00"))
-    VALOR_POR_MINUTO: ClassVar[float] = float(os.getenv("TARIFA_VALOR_POR_MINUTO", "0.50"))
+    VALOR_BASE: ClassVar[Decimal] = dinheiro(os.getenv("TARIFA_VALOR_BASE", "3.00"))
+    VALOR_POR_MINUTO: ClassVar[Decimal] = dinheiro(os.getenv("TARIFA_VALOR_POR_MINUTO", "0.50"))
 
     @staticmethod
     def minutos_iniciados(duracao_segundos: int) -> int:
@@ -91,20 +96,20 @@ class Locacao:
         return -(-duracao_segundos // 60)  # teto em aritmética inteira
 
     @classmethod
-    def valor_por_minutos(cls, minutos_a_cobrar: int) -> float:
+    def valor_por_minutos(cls, minutos_a_cobrar: int) -> Decimal:
         """Valor de `minutos_a_cobrar` minutos já arredondados e já
         descontado o pacote."""
         if minutos_a_cobrar < 0:
             raise ValueError("duracao_min não pode ser negativa")
         if minutos_a_cobrar == 0:
-            return 0.0
-        return round(cls.VALOR_BASE + minutos_a_cobrar * cls.VALOR_POR_MINUTO, 2)
+            return ZERO
+        return dinheiro(cls.VALOR_BASE + minutos_a_cobrar * cls.VALOR_POR_MINUTO)
 
     # ------------------------------------------------------------------
     # Comportamento da corrida
     # ------------------------------------------------------------------
     def _momento_de_referencia(self, agora: Optional[datetime]) -> datetime:
-        return agora or self.data_hora_fim or datetime.now()
+        return como_utc(agora) or self.data_hora_fim or agora_utc()
 
     def segundos_decorridos(self, agora: Optional[datetime] = None) -> int:
         referencia = self._momento_de_referencia(agora)
@@ -122,7 +127,7 @@ class Locacao:
 
     def calcular_valor_trajeto(
         self, minutos_pacote: int = 0, agora: Optional[datetime] = None
-    ) -> float:
+    ) -> Decimal:
         """Valor do excedente: minutos da corrida menos os cobertos pelo pacote."""
         return self.valor_por_minutos(self.minutos_decorridos(agora) - minutos_pacote)
 
@@ -132,7 +137,7 @@ class Locacao:
     ) -> None:
         """Fecha a corrida na estação de destino, fixando duração, minutos
         cobertos pelo pacote e valor do excedente."""
-        fim = agora or datetime.now()
+        fim = como_utc(agora) or agora_utc()
         self.estacao_destino = destino
         self.data_hora_fim = fim
         self.duracao_minutos = self.minutos_decorridos(fim)

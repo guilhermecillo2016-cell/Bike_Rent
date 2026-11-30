@@ -7,7 +7,8 @@ arquivo muda.
 
 `RepositorioUsuarioMemoria` implementa a interface `RepositorioUsuario`
 ([A13]). As funções de módulo continuam existindo como fachada da instância
-padrão (`padrao`). O e-mail é a chave até a [A23] trazer `id_usuario`.
+padrão (`padrao`). `id_usuario` é gerado ao salvar ([A23]); o e-mail
+continua sendo a chave de busca.
 """
 
 from typing import Optional
@@ -33,6 +34,8 @@ class RepositorioUsuarioMemoria(RepositorioUsuario):
         return self.salvar(usuario)
 
     def salvar(self, usuario: Usuario) -> Usuario:
+        if usuario.id_usuario is None:
+            usuario.id_usuario = memoria.proximo_id("usuarios")
         memoria.usuarios[usuario.email] = usuario
         return usuario
 

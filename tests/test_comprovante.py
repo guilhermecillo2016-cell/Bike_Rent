@@ -15,6 +15,7 @@ from dominio.usuario.usuario import Usuario
 from servicos_tecnicos.banco_de_dados import memoria, repository_pacote
 from servicos_tecnicos.iot import definir_trava
 from servicos_tecnicos.iot.mock import ModoTrava, TravaInteligenteMock
+from dominio.tempo import agora
 
 EMAIL = "c@x.com"
 OUTRO = "outro@x.com"
@@ -48,9 +49,9 @@ def _encerrar(segundos=120, pacote_min=0):
                      validade="12/99", cvv="123", tipo="credito"),
     )
     loc = locacao_service.iniciar_locacao(EMAIL, bike.qr_code)
-    loc.data_hora_inicio = datetime.now() - timedelta(seconds=segundos)
+    loc.data_hora_inicio = agora() - timedelta(seconds=segundos)
     if pacote_min:
-        p = repository_pacote.create(memoria.usuarios[EMAIL], pacote_min, datetime.now() + timedelta(days=7))
+        p = repository_pacote.create(memoria.usuarios[EMAIL], pacote_min, agora() + timedelta(days=7))
         p.ativo = True
     r = locacao_service.encerrar_locacao(EMAIL, destino.id)
     return loc, r

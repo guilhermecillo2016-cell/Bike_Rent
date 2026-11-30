@@ -26,6 +26,7 @@ from dominio.comprovante import service as comprovante_service
 from servicos_tecnicos.banco_de_dados.fabrica import repositorios
 from servicos_tecnicos.banco_de_dados.enums import StatusBicicleta, StatusEstacao, StatusPagamento
 from dominio.locacao.locacao import Locacao
+from dominio.tempo import agora as agora_utc, como_utc
 from servicos_tecnicos.iot import ErroTrava, obter_trava
 
 
@@ -110,7 +111,7 @@ def obter_locacao_ativa(user_email: str) -> Locacao:
     return locacao
 
 def calcular_andamento(locacao: Locacao, agora: Optional[datetime] = None) -> LocacaoAndamento:
-    agora = agora or datetime.now()
+    agora = como_utc(agora) or agora_utc()
     segundos = locacao.segundos_decorridos(agora)
     minutos = locacao.minutos_decorridos(agora)
 
@@ -186,7 +187,7 @@ def encerrar_locacao(
         avaria_service.reportar_avaria(usuario_email, bicicleta.id, descricao_avaria)
 
     # 4) Tarifa: abate o pacote e cobra só o excedente (RN-04/RN-05)
-    fim = agora or datetime.now()
+    fim = como_utc(agora) or agora_utc()
     segundos = locacao.segundos_decorridos(fim)
     minutos = locacao.minutos_decorridos(fim)
     abatidos = pacote_service.abater_minutos(usuario_email, minutos)

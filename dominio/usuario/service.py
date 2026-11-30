@@ -10,7 +10,7 @@ conforme a história de usuário pede.
 
 import os
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from typing import Optional
 
 from fastapi import Depends, HTTPException, status
@@ -19,6 +19,7 @@ from jose import JWTError, jwt
 
 from servicos_tecnicos.banco_de_dados.fabrica import repositorios
 from dominio.erros import RecursoNaoEncontrado
+from dominio.tempo import agora
 from dominio.usuario.usuario import Usuario
 UsuarioORM = Usuario  # alias de compatibilidade (tests/test_rbac.py usa service.UsuarioORM)
 from servicos_tecnicos.banco_de_dados.enums import PapelUsuario
@@ -165,7 +166,7 @@ def authenticate_user(email: str, senha: str) -> Optional[Usuario]:
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
     to_encode = data.copy()
-    expire = datetime.now(timezone.utc) + (
+    expire = agora() + (
         expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     )
     to_encode.update({"exp": expire})

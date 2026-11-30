@@ -29,6 +29,7 @@ from servicos_tecnicos.banco_de_dados.enums import (
     StatusBicicleta,
     StatusEstacao,
 )
+from dominio.tempo import UTC
 
 OPERADOR = Usuario("Olga", "op@x.com", papel=PapelUsuario.OPERADOR_CAMPO)
 
@@ -250,7 +251,7 @@ def test_listar_traz_as_mais_recentes_primeiro():
     b1, b2 = _bicicleta(origem), _bicicleta(origem)
     primeira = redistribuicao_service.redistribuir(OPERADOR, origem.id, destino.id, [b1.id])
     segunda = redistribuicao_service.redistribuir(OPERADOR, origem.id, destino.id, [b2.id])
-    primeira.data_hora = datetime(2026, 1, 1)
+    primeira.data_hora = datetime(2026, 1, 1, tzinfo=UTC)
     assert redistribuicao_service.listar() == [segunda, primeira]
 
 

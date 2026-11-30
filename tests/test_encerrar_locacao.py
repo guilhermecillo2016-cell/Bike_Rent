@@ -18,6 +18,7 @@ from servicos_tecnicos.banco_de_dados.enums import (
 )
 from servicos_tecnicos.iot import definir_trava
 from servicos_tecnicos.iot.mock import ModoTrava, TravaInteligenteMock
+from dominio.tempo import agora
 
 EMAIL = "c@x.com"
 
@@ -70,12 +71,12 @@ def _corrida(segundos=120):
                      validade="12/99", cvv="123"),
     )
     loc = locacao_service.iniciar_locacao(EMAIL, bike.qr_code)
-    loc.data_hora_inicio = datetime.now() - timedelta(seconds=segundos)
+    loc.data_hora_inicio = agora() - timedelta(seconds=segundos)
     return origem, destino, bike, loc
 
 
 def _pacote(minutos):
-    p = repository_pacote.create(memoria.usuarios[EMAIL], minutos, datetime.now() + timedelta(days=7))
+    p = repository_pacote.create(memoria.usuarios[EMAIL], minutos, agora() + timedelta(days=7))
     p.ativo = True
     return p
 

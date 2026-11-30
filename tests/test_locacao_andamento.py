@@ -9,6 +9,7 @@ from servicos_tecnicos.banco_de_dados import repository_pacote
 from dominio.estacao import service as estacao_service
 from dominio.usuario.usuario import Usuario
 from dominio.estacao.schemas import EstacaoCreate
+from dominio.tempo import agora
 
 EMAIL = "c@x.com"
 
@@ -28,12 +29,12 @@ def _locacao_iniciada_ha(segundos):
     )
     bike = repository_bicicleta.create(est)
     loc = repository_locacao.create(memoria.usuarios[EMAIL], bike, est)
-    loc.data_hora_inicio = datetime.now() - timedelta(seconds=segundos)
+    loc.data_hora_inicio = agora() - timedelta(seconds=segundos)
     return loc
 
 
 def _pacote(minutos, ativo=True, validade_dias=7):
-    p = repository_pacote.create(memoria.usuarios[EMAIL], minutos, datetime.now() + timedelta(days=validade_dias))
+    p = repository_pacote.create(memoria.usuarios[EMAIL], minutos, agora() + timedelta(days=validade_dias))
     p.ativo = ativo
     return p
 
@@ -80,6 +81,6 @@ def test_pacote_inativo_ou_vencido_nao_conta():
 
 def test_chamadas_seguidas_refletem_o_relogio_do_servidor():
     loc = _locacao_iniciada_ha(30)
-    depois = datetime.now() + timedelta(minutes=10)
+    depois = agora() + timedelta(minutes=10)
     a = locacao_service.calcular_andamento(loc, agora=depois)
     assert a.duracao_minutos >= 11  # simula reconexão do celular (extensão *a)

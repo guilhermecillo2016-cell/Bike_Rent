@@ -9,8 +9,9 @@ from servicos_tecnicos.banco_de_dados.enums import StatusPagamento, TipoPagament
 from dominio.pacote.pacote_minutos import PacoteMinutos
 from dominio.usuario.usuario import Usuario
 from servicos_tecnicos.banco_de_dados import memoria
+from dominio.tempo import UTC
 
-AGORA = datetime(2026, 10, 12, 12, 0)
+AGORA = datetime(2026, 10, 12, 12, 0, tzinfo=UTC)
 EMAIL = "ana@exemplo.com"
 
 

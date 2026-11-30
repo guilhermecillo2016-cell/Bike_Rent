@@ -20,8 +20,10 @@ implementação do gateway.
 import uuid
 from abc import ABC, abstractmethod
 from datetime import datetime, timedelta
+from decimal import Decimal
 from typing import TYPE_CHECKING, Callable, ClassVar, Optional, Protocol
 
+from dominio.tempo import relogio_utc
 from servicos_tecnicos.banco_de_dados.enums import StatusPagamento, TipoPagamento
 
 if TYPE_CHECKING:
@@ -98,12 +100,12 @@ class PagamentoPix(MetodoPagamento):
     def __init__(
         self,
         validade_minutos: int = 15,
-        relogio: Callable[[], datetime] = datetime.now,
+        relogio: Optional[Callable[[], datetime]] = None,
     ):
         self.validade_minutos = validade_minutos
-        self.relogio = relogio
+        self.relogio = relogio_utc(relogio)
 
-    def gerar_codigo(self, valor: float, validade: datetime) -> str:
+    def gerar_codigo(self, valor: Decimal, validade: datetime) -> str:
         """Código simulado: identificador único, valor e validade."""
         return (
             f"BIKERENT-PIX|{uuid.uuid4().hex[:16].upper()}"

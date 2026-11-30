@@ -13,6 +13,7 @@ padrão (`padrao`).
 from datetime import datetime
 from typing import Literal, Optional
 
+from dominio.tempo import agora
 from servicos_tecnicos.banco_de_dados import memoria
 from servicos_tecnicos.banco_de_dados.repositorios import RepositorioAuditoria
 from dominio.auditoria.evento_auditoria import EventoAuditoria
@@ -32,7 +33,7 @@ class RepositorioAuditoriaMemoria(memoria.ColecaoPorId, RepositorioAuditoria):
     ) -> EventoAuditoria:
         auditoria = EventoAuditoria(
             id=memoria.proximo_id("eventos_auditoria"),
-            data_hora=datetime.now(),
+            data_hora=agora(),
             usuario_email=usuario_email,
             tipo_entidade=tipo_entidade,
             entidade_id=entidade_id,

@@ -8,7 +8,6 @@ a tokenização ao serviço técnico correspondente.
 
 import os
 import re
-from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from fastapi import HTTPException, status
 
@@ -23,6 +22,7 @@ from dominio.pagamento.metodos_pagamento import (
 )
 from dominio.pagamento.pagamento import Pagamento
 from dominio.pagamento.schemas import CartaoCreate
+from dominio.tempo import relogio_utc
 from servicos_tecnicos.pagamentos.gateway import GatewayPagamento
 
 _TIPOS_CARTAO = {
@@ -67,7 +67,7 @@ class PagamentoService:
         self.pacote_repo = pacote_repo or repos.pacote
         self.gateway = gateway or GatewayPagamento()
         self.usuario_repo = usuario_repo or repos.usuario
-        self.relogio = relogio or datetime.now
+        self.relogio = relogio_utc(relogio)
         if validade_minutos_pix is None:
             validade_minutos_pix = int(os.getenv("PIX_VALIDADE_MINUTOS", "15"))
         if validade_minutos_pix <= 0:
@@ -261,11 +261,9 @@ class PagamentoService:
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Número de cartão inválido",
             )"""
-        if not _validade_no_futuro(dados.validade):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Cartão vencido ou validade inválida (use o formato MM/AA)",
-            )
+        validade = dados.validade_como_data()
+        if validade is None:
+            raise _validade_recusada()
 
         resultado = tokenizador.tokenizar(dados.numero_cartao)
 
@@ -274,10 +272,12 @@ class PagamentoService:
             ultimos_digitos=resultado["ultimos_digitos"],
             bandeira=resultado["bandeira"],
             nome_titular=dados.nome_titular,
-            validade=dados.validade,
+            validade=validade,
             tipo=_normalizar_tipo(dados.tipo),
             apelido=dados.apelido
         )
+        if cartao.vencido(self.relogio().date()):
+            raise _validade_recusada()
         return self.cartao_repo.add_cartao(email_usuario, cartao)
 
     def listar_cartoes(self, email_usuario: str) -> list[Cartao]:
@@ -342,6 +342,13 @@ class PagamentoService:
         return pacote
 
 
+def _validade_recusada() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail="Cartão vencido ou validade inválida (use o formato MM/AA)",
+    )
+
+
 def _numero_valido_luhn(numero_cartao: str) -> bool:
     """Algoritmo de Luhn: validação padrão de números de cartão."""
     digitos = re.sub(r"\D", "", numero_cartao)
@@ -354,19 +361,6 @@ def _numero_valido_luhn(numero_cartao: str) -> bool:
                 n -= 9
         soma += n
     return soma % 10 == 0
-
-
-def _validade_no_futuro(validade: str) -> bool:
-    """validade no formato MM/AA — verifica se ainda não expirou."""
-    try:
-        mes, ano = validade.split("/")
-        mes, ano = int(mes), 2000 + int(ano)
-        if not 1 <= mes <= 12:
-            return False
-        ultimo_dia_mes = datetime(ano, mes % 12 + 1, 1) if mes < 12 else datetime(ano + 1, 1, 1)
-        return ultimo_dia_mes > datetime.now()
-    except (ValueError, IndexError):
-        return False
 
 
 
