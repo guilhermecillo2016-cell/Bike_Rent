@@ -15,13 +15,15 @@ from typing import Optional
 
 from pydantic import BaseModel, Field, field_validator
 
+from dominio import tamanhos
+
 
 class CartaoCreate(BaseModel):
     numero_cartao: str = Field(min_length=12, max_length=19)
-    nome_titular: str
+    nome_titular: str = Field(max_length=tamanhos.CARTAO_NOME_TITULAR)
     validade: str = Field(pattern=r"^\d{2}/\d{2}$", description="Formato MM/AA")
     cvv: str = Field(min_length=3, max_length=4)
-    apelido: Optional[str] = None
+    apelido: Optional[str] = Field(default=None, max_length=tamanhos.CARTAO_APELIDO)
     tipo: str = Field(default="crédito", description="crédito ou débito")
 
     def validade_como_data(self) -> Optional[date]:

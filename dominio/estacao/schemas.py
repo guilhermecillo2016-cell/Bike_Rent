@@ -5,12 +5,14 @@ Schemas do domínio Estacao — História "Criar Estação" (2).
 """
 
 from pydantic import BaseModel, Field
+
+from dominio import tamanhos
 from servicos_tecnicos.banco_de_dados.enums import StatusEstacao
 
 
 class EstacaoCreate(BaseModel):
-    nome: str
-    endereco: str
+    nome: str = Field(max_length=tamanhos.ESTACAO_NOME)
+    endereco: str = Field(max_length=tamanhos.ESTACAO_ENDERECO)
     latitude: float = Field(ge=-90, le=90)
     longitude: float = Field(ge=-180, le=180)
     capacidade_total: int = Field(gt=0)

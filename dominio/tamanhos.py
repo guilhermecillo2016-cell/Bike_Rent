@@ -1,0 +1,50 @@
+"""
+dominio/tamanhos.py
+---------------------
+Limites de tamanho das colunas texto ([A24]), copiados do mapeamento
+OO-relacional entregue (docs/iteracao-3/Classes-bike-rent.pdf). Declarados
+uma vez e usados pelos schemas da API (max_length, erro 422) e pelas tabelas
+do banco (VARCHAR(n) / CHAR(n), a partir da [A16]/[A17]).
+
+QR_CODE_PIX e RESUMO_TRAJETO são TEXT: sem limite.
+"""
+
+# USUARIO
+USUARIO_NOME = 120          # VARCHAR(120)
+USUARIO_EMAIL = 254         # VARCHAR(254)
+USUARIO_CPF = 11            # CHAR(11): só os dígitos
+USUARIO_TELEFONE = 20       # VARCHAR(20)
+USUARIO_ENDERECO = 200      # VARCHAR(200)
+USUARIO_SENHA_HASH = 100    # VARCHAR(100)
+USUARIO_PAPEL = 20          # VARCHAR(20)
+
+# CARTAO
+CARTAO_TOKEN = 64           # VARCHAR(64)
+CARTAO_ULTIMOS_DIGITOS = 4  # CHAR(4)
+CARTAO_BANDEIRA = 20        # VARCHAR(20)
+CARTAO_TIPO = 15            # VARCHAR(15)
+CARTAO_NOME_TITULAR = 120   # VARCHAR(120)
+CARTAO_APELIDO = 40         # VARCHAR(40)
+
+# PAGAMENTO
+PAGAMENTO_TIPO = 15         # VARCHAR(15)
+PAGAMENTO_STATUS = 15       # VARCHAR(15)
+PAGAMENTO_TOKEN_CARTAO = 64 # VARCHAR(64)
+
+# BICICLETA
+BICICLETA_QR_CODE = 64      # VARCHAR(64)
+BICICLETA_STATUS = 15       # VARCHAR(15)
+
+# ESTACAO
+ESTACAO_NOME = 100          # VARCHAR(100)
+ESTACAO_ENDERECO = 200      # VARCHAR(200)
+ESTACAO_STATUS = 15         # VARCHAR(15)
+
+# EVENTO_AUDITORIA
+AUDITORIA_USUARIO_EMAIL = 254   # VARCHAR(254)
+AUDITORIA_TIPO_ENTIDADE = 10    # VARCHAR(10)
+AUDITORIA_STATUS = 40           # VARCHAR(40): STATUS_ANTERIOR e STATUS_NOVO
+
+# REPORTE_AVARIA
+AVARIA_DESCRICAO = 500      # VARCHAR(500)
+AVARIA_STATUS = 15          # VARCHAR(15)
