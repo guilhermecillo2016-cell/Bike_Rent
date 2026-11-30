@@ -149,6 +149,14 @@ a{color:inherit;}
 .topbar .brand{display:flex; align-items:center; gap:10px; font-family:'Space Grotesk', sans-serif; font-weight:600;}
 .topbar .quem{display:flex; align-items:center; gap:12px; font-size:0.9rem; color:#C7D0E0; min-width:0;}
 .topbar .quem strong{color:var(--paper); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+/* Atalho "Escanear QR" (RNF-01): 1 toque, visível em qualquer aba */
+.btn-escanear-topo{
+  display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:8px 12px;
+  border:0; border-radius:999px; background:var(--yellow); color:var(--ink);
+  font:inherit; font-weight:600; cursor:pointer;
+}
+.btn-escanear-topo svg{width:20px; height:20px;}
+.btn-escanear-topo:focus-visible{outline:3px solid var(--paper); outline-offset:2px;}
 
 .tabbar{
   position:sticky; top:52px; z-index:29; display:flex; gap:4px; padding:0 12px;
@@ -396,6 +404,8 @@ dialog::backdrop{background:rgba(18,33,59,0.55);}
 
 @media (max-width: 720px){
   .topbar .quem .nome-longo{display:none;}
+  .btn-escanear-topo span{display:none;}
+  .btn-escanear-topo{padding:8px 10px;}
   .app-main{padding:16px 14px 96px;}
   .grade.col2, .grade.col3, .grade.col4{grid-template-columns:1fr;}
   .cronometro{font-size:3rem;}

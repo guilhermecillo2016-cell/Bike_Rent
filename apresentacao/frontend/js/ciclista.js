@@ -138,6 +138,13 @@
     const emCorrida = await verificarCorridaAtiva();
     abas.selecionar(emCorrida ? "pedalar" : "estacoes");
     carregarPagamentos();
+    preCarregarLeitorQr();
+  }
+
+  /** Sem BarcodeDetector, o leitor usa a jsQR: já baixa agora, em segundo
+   *  plano, para a câmera abrir rápido no primeiro toque (RNF-01). */
+  function preCarregarLeitorQr() {
+    if (!("BarcodeDetector" in window)) App.bibliotecas.jsqr().catch(() => {});
   }
 
   function preencherConta() {
@@ -524,6 +531,18 @@
     lerQuadro();
   }
   $("btn-escanear").addEventListener("click", iniciarScanner);
+
+  // Atalho da barra superior (RNF-01): 1 toque de qualquer aba.
+  $("btn-escanear-topo").addEventListener("click", () => {
+    const acao = Util.acaoAtalhoQr(estado.visao, !!estado.corrida);
+    if (acao === "abrir-camera") {
+      mostrarVisao("escaneando"); // antes de trocar de aba: a aba não volta para o ocioso
+      abas.selecionar("pedalar");
+      iniciarScanner();
+      return;
+    }
+    abas.selecionar("pedalar"); // corrida em andamento (ou leitor já aberto)
+  });
 
   async function detectarTexto() {
     const video = $("camera");

@@ -7,11 +7,13 @@
     <title>Bike Rent</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- leitor de QR (jsQR) para navegadores sem BarcodeDetector -->
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="style.css?v=4" />
+    <link rel="stylesheet" href="style.css?v=5" />
   </head>
   <body>
     <!-- =============================================================
@@ -123,6 +125,10 @@
           Bike Rent
         </div>
         <div class="quem">
+          <button class="btn-escanear-topo" id="btn-escanear-topo" type="button" aria-label="Escanear QR Code">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M7 12h10" /></svg>
+            <span>Escanear QR</span>
+          </button>
           <span class="nome-longo">Olá, <strong id="topo-nome">—</strong></span>
           <button class="btn-link" id="btn-sair" type="button">Sair</button>
         </div>
@@ -412,8 +418,8 @@
       </main>
     </div>
 
-    <script src="js/util.js?v=4"></script>
+    <script src="js/util.js?v=5"></script>
     <script src="js/app.js?v=4"></script>
-    <script src="js/ciclista.js?v=4"></script>
+    <script src="js/ciclista.js?v=5"></script>
   </body>
 </html>
