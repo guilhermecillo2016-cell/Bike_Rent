@@ -14,6 +14,8 @@ from dominio.tempo import agora as agora_utc, como_utc
 
 if TYPE_CHECKING:
     from dominio.bicicleta.bicicleta import Bicicleta
+    from dominio.comprovante.comprovante_viagem import ComprovanteViagem
+    from dominio.pagamento.pagamento import Pagamento
     from dominio.estacao.estacao import Estacao
     from dominio.usuario.usuario import Usuario
 
@@ -48,13 +50,30 @@ class Locacao:
         # minutos abatidos do pacote; valor_total cobre só o excedente (RN-04/RN-05)
         self.minutos_pacote = 0
         self.valor_total: Optional[Decimal] = None
-        self.em_andamento = True
+        # Listas guardadas ([A21]): preenchidas pelos construtores de
+        # Pagamento e de ComprovanteViagem.
+        self.pagamentos: list["Pagamento"] = []
+        self.comprovante: Optional["ComprovanteViagem"] = None
 
     def __repr__(self) -> str:
         return (
             f"Locacao(id_locacao={self.id_locacao!r}, usuario_email={self.usuario_email!r}, "
             f"bicicleta_id={self.bicicleta_id!r}, em_andamento={self.em_andamento!r})"
         )
+
+    @property
+    def em_andamento(self) -> bool:
+        """/em_andamento (derivado): a corrida ainda não terminou."""
+        return self.data_hora_fim is None
+
+    def _registrar_pagamento(self, pagamento: "Pagamento") -> None:
+        """Chamado pelo construtor de Pagamento (idempotente)."""
+        if not any(p is pagamento for p in self.pagamentos):
+            self.pagamentos.append(pagamento)
+
+    def _registrar_comprovante(self, comprovante: "ComprovanteViagem") -> None:
+        """Chamado pelo construtor de ComprovanteViagem (um por locação)."""
+        self.comprovante = comprovante
 
     # --- nomes antigos, só leitura ----------------------------------------
     @property
@@ -143,7 +162,6 @@ class Locacao:
         self.duracao_minutos = self.minutos_decorridos(fim)
         self.minutos_pacote = minutos_pacote
         self.valor_total = self.calcular_valor_trajeto(minutos_pacote, fim)
-        self.em_andamento = False
 
     def is_em_andamento(self) -> bool:
         return self.em_andamento

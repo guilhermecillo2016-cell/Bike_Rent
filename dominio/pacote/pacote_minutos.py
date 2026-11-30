@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Optional
 from dominio.tempo import como_utc
 
 if TYPE_CHECKING:
+    from dominio.pagamento.pagamento import Pagamento
     from dominio.usuario.usuario import Usuario
 
 
@@ -33,6 +34,10 @@ class PacoteMinutos:
         self.data_validade = como_utc(validade)
         # False até o pagamento da compra ser aprovado
         self.ativo = False
+        # Lista guardada ([A21]): preenchida pelo construtor de Pagamento.
+        self.pagamentos: list["Pagamento"] = []
+        if usuario is not None:
+            usuario._registrar_pacote(self)
 
     def __repr__(self) -> str:
         return (
@@ -47,6 +52,11 @@ class PacoteMinutos:
     @property
     def usuario_email(self) -> Optional[str]:
         return self.usuario.email if self.usuario is not None else None
+
+    def _registrar_pagamento(self, pagamento: "Pagamento") -> None:
+        """Chamado pelo construtor de Pagamento (idempotente)."""
+        if not any(p is pagamento for p in self.pagamentos):
+            self.pagamentos.append(pagamento)
 
     def ativar(self) -> None:
         """Compra aprovada: o pacote passa a valer com todos os minutos (RF-10)."""

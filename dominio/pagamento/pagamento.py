@@ -14,6 +14,7 @@ from dominio.tempo import agora, como_utc
 from servicos_tecnicos.banco_de_dados.enums import StatusPagamento, TipoPagamento
 
 if TYPE_CHECKING:
+    from dominio.comprovante.comprovante_viagem import ComprovanteViagem
     from dominio.locacao.locacao import Locacao
     from dominio.pacote.pacote_minutos import PacoteMinutos
 
@@ -56,6 +57,18 @@ class Pagamento:
         self.token_cartao = token_cartao
         self.qr_code_pix = qr_code_pix
         self.expira_em = como_utc(expira_em)
+        # Lista guardada ([A21]): preenchida pelo construtor do comprovante.
+        self.comprovantes: list["ComprovanteViagem"] = []
+        # O pagamento entra na lista de quem ele paga (sem repositório).
+        if locacao is not None:
+            locacao._registrar_pagamento(self)
+        if pacote is not None:
+            pacote._registrar_pagamento(self)
+
+    def _registrar_comprovante(self, comprovante: "ComprovanteViagem") -> None:
+        """Chamado pelo construtor de ComprovanteViagem (idempotente)."""
+        if not any(c is comprovante for c in self.comprovantes):
+            self.comprovantes.append(comprovante)
 
     def __repr__(self) -> str:
         return (
