@@ -397,6 +397,21 @@ def test_o_que_cada_papel_nao_pode_fazer_na_gestao(api, equipe, ciclista):
 # ----------------------------------------------------------------------
 # Regressões de back-end encontradas ao montar o front
 # ----------------------------------------------------------------------
+def test_rota_ate_a_estacao_para_o_mapa(api, equipe):
+    """Botão "Como chegar" (HU 3, [B17]): campos que ciclista.js lê da rota;
+    estação bloqueada responde 409 (a tela nem chama, mas o servidor garante)."""
+    centro, praia = equipe["estacoes"]
+    r = api.get(f"/webclient/estacoes/{centro['id']}/rota", params={"lat": -27.59, "lng": -48.51})
+    assert r.status_code == 200, r.text
+    tem(r.json(), "distancia_metros", "tempo_estimado_segundos", "geometria")
+    assert r.json()["geometria"][-1] == [centro["latitude"], centro["longitude"]]
+    tem(api.get("/webclient/estacoes").json()[0], "id", "nome", "status", "latitude", "longitude")
+
+    api.patch(f"/adminweb/estacoes/{praia['id']}/status", json={"status": "BLOQUEADA"}, headers=equipe["admin"])
+    bloqueada = api.get(f"/webclient/estacoes/{praia['id']}/rota", params={"lat": -27.59, "lng": -48.51})
+    assert bloqueada.status_code == 409 and bloqueada.json()["detail"]
+
+
 def test_estacoes_publicas_trazem_coordenadas_para_o_mapa(api, equipe):
     estacoes = api.get("/webclient/estacoes").json()
     tem(estacoes[0], "latitude", "longitude")
