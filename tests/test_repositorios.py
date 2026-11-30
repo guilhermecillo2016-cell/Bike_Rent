@@ -67,7 +67,7 @@ PARES = [
 def _memoria_limpa():
     colecoes = (
         memoria.usuarios, memoria.estacoes, memoria.bicicletas, memoria.pacotes,
-        memoria.cartoes, memoria.locacoes, memoria.pagamentos, memoria.avarias,
+        memoria.locacoes, memoria.pagamentos, memoria.avarias,
         memoria.comprovantes, memoria.eventos_auditoria,
         memoria.redistribuicoes, memoria.redistribuicao_itens,
     )
@@ -163,6 +163,7 @@ def _cartao(token="tok_1", apelido="pessoal"):
 
 
 def test_cartao_salvar_atualiza_o_cartao_vinculado():
+    repository_usuario.create(Usuario("Ana", EMAIL))
     repository_cartao.add_cartao(EMAIL, _cartao())
     repository_cartao.padrao.salvar(_cartao(apelido="trabalho"))
     assert [c.apelido for c in repository_cartao.list_cartoes(EMAIL)] == ["trabalho"]
