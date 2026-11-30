@@ -11,7 +11,7 @@
       href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="style.css?v=3" />
+    <link rel="stylesheet" href="style.css?v=5" />
   </head>
   <body>
     <!-- =============================================================
@@ -123,6 +123,7 @@
         <button role="tab" data-aba="estacoes" aria-selected="true">Estações</button>
         <button role="tab" data-aba="bicicletas" aria-selected="false">Bicicletas</button>
         <button role="tab" data-aba="avarias" aria-selected="false">Avarias</button>
+        <button role="tab" data-aba="movimentar" aria-selected="false" data-so-operador>Movimentar</button>
         <button role="tab" data-aba="relatorios" aria-selected="false" data-so-admin>Relatórios</button>
         <button role="tab" data-aba="auditoria" aria-selected="false" data-so-admin>Auditoria</button>
         <button role="tab" data-aba="equipe" aria-selected="false" data-so-admin>Equipe</button>
@@ -257,6 +258,47 @@
           <div class="msg" id="acao-avaria-msg" aria-live="polite"></div>
         </section>
 
+        <!-- ================= MOVIMENTAR (só operador de campo) ================= -->
+        <section class="aba" id="aba-movimentar" role="tabpanel" hidden>
+          <h2 class="titulo-aba">Movimentar bicicletas</h2>
+          <p class="sub">Leve um lote de bicicletas disponíveis de uma estação para outra. Se uma delas não puder ir, nenhuma é movida. Não há cobrança.</p>
+
+          <div class="caixa">
+            <form id="form-movimentar" novalidate>
+              <div class="grade col2">
+                <div class="field">
+                  <label for="mov-origem">De (origem)</label>
+                  <select id="mov-origem" required></select>
+                </div>
+                <div class="field">
+                  <label for="mov-destino">Para (destino)</label>
+                  <select id="mov-destino" required></select>
+                </div>
+              </div>
+              <p class="sub" style="margin:0 0 8px">Bicicletas disponíveis na origem</p>
+              <div class="lote-bicicletas" id="mov-bicicletas"></div>
+              <div class="vazio" id="mov-bicicletas-vazio" hidden>Nenhuma bicicleta disponível nesta estação.</div>
+              <div class="barra-ferramentas" style="margin:12px 0 0">
+                <span class="sub" style="margin:0" id="mov-resumo"></span>
+                <button class="btn auto" type="submit">Movimentar</button>
+              </div>
+              <div class="msg" id="movimentar-msg" aria-live="polite"></div>
+            </form>
+          </div>
+
+          <div class="barra-ferramentas" style="margin-top:20px">
+            <h2 class="titulo-aba">Histórico de movimentações</h2>
+            <button class="btn secondary pequeno" id="btn-atualizar-redistribuicoes" type="button">Atualizar</button>
+          </div>
+          <div class="tabela-wrap" id="redistribuicoes-tabela">
+            <table class="data-table">
+              <thead><tr><th>Quando</th><th>Quem</th><th>De</th><th>Para</th><th>Bicicletas</th></tr></thead>
+              <tbody id="redistribuicoes-corpo"></tbody>
+            </table>
+          </div>
+          <div class="vazio" id="redistribuicoes-vazio" hidden>Nenhuma movimentação registrada ainda.</div>
+        </section>
+
         <!-- ================= RELATÓRIOS ================= -->
         <section class="aba" id="aba-relatorios" role="tabpanel" hidden>
           <h2 class="titulo-aba">Relatórios</h2>
@@ -330,7 +372,7 @@
         <!-- ================= EQUIPE ================= -->
         <section class="aba" id="aba-equipe" role="tabpanel" hidden>
           <h2 class="titulo-aba">Equipe</h2>
-          <p class="sub">O operador de campo entra nesta mesma página e vê só estações, bicicletas e avarias.</p>
+          <p class="sub">O operador de campo entra nesta mesma página e vê estações, bicicletas e avarias e movimenta bicicletas entre estações.</p>
           <div class="caixa" style="max-width:520px">
             <h2>Cadastrar operador de campo</h2>
             <form id="form-operador" style="margin-top:12px" novalidate>
@@ -368,8 +410,8 @@
       </div>
     </dialog>
 
-    <script src="js/util.js?v=3"></script>
+    <script src="js/util.js?v=5"></script>
     <script src="js/app.js?v=3"></script>
-    <script src="js/gestao.js?v=3"></script>
+    <script src="js/gestao.js?v=5"></script>
   </body>
 </html>

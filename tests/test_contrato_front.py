@@ -22,6 +22,7 @@ from servicos_tecnicos.iot.mock import ModoTrava, TravaInteligenteMock
 COLECOES = (
     "usuarios", "estacoes", "bicicletas", "locacoes", "cartoes",
     "pacotes", "avarias", "eventos_auditoria", "pagamentos", "comprovantes",
+    "redistribuicoes", "redistribuicao_itens",
 )
 
 
@@ -286,6 +287,47 @@ def test_listas_e_alteracoes_de_status_da_gestao(api, equipe):
     auditoria = api.get("/adminweb/auditoria", headers=equipe["admin"]).json()
     tem(auditoria[0], "id", "data_hora", "usuario_email", "tipo_entidade", "entidade_id", "status_anterior", "status_novo")
     assert len(auditoria) == 2
+
+
+def test_movimentar_bicicletas_do_operador(api, equipe):
+    """Aba "Movimentar" (A14): campos que gestao.js lê e envia."""
+    op = equipe["operador"]
+    centro, praia = equipe["estacoes"]
+    disponiveis = api.get(
+        "/adminweb/bicicletas", params={"estacao_id": centro["id"], "status": "DISPONIVEL"}, headers=op
+    ).json()
+    tem(disponiveis[0], "id", "qr_code")
+    ids = [b["id"] for b in disponiveis]
+
+    # lote recusado inteiro: a tela mostra "detail" e nada muda
+    recusado = api.post(
+        "/adminweb/redistribuicoes",
+        json={"estacao_origem_id": praia["id"], "estacao_destino_id": centro["id"], "bicicleta_ids": ids},
+        headers=op,
+    )
+    assert recusado.status_code == 409 and recusado.json()["detail"]
+    assert api.post(
+        "/adminweb/redistribuicoes",
+        json={"estacao_origem_id": centro["id"], "estacao_destino_id": praia["id"], "bicicleta_ids": ids},
+        headers=equipe["admin"],
+    ).status_code == 403
+
+    r = api.post(
+        "/adminweb/redistribuicoes",
+        json={"estacao_origem_id": centro["id"], "estacao_destino_id": praia["id"], "bicicleta_ids": ids},
+        headers=op,
+    )
+    assert r.status_code == 201, r.text
+    tem(r.json(), "bicicleta_ids", "estacao_origem_id", "estacao_destino_id")
+
+    estacoes = {e["id"]: e for e in api.get("/adminweb/estacoes", headers=op).json()}
+    tem(estacoes[centro["id"]], "id", "nome", "vagas_disponiveis", "bicicletas_disponiveis")
+    assert estacoes[centro["id"]]["vagas_disponiveis"] == 3
+    assert estacoes[praia["id"]]["vagas_disponiveis"] == 0
+
+    historico = api.get("/adminweb/redistribuicoes", headers=op).json()
+    tem(historico[0], "data_hora", "operador_email", "estacao_origem_id", "estacao_destino_id", "bicicleta_ids")
+    assert historico[0]["operador_email"] == "olga@x.com" and historico[0]["bicicleta_ids"] == ids
 
 
 def test_relatorio_tem_todos_os_campos_que_a_tela_mostra(api, equipe, ciclista):

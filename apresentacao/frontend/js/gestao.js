@@ -2,7 +2,8 @@
  * js/gestao.js
  * ----------------------------------------------------------------
  * Painel da equipe (gestao.html) — A7. Administrador vê tudo; operador
- * de campo vê estações, bicicletas e avarias (e resolve avarias).
+ * de campo vê estações, bicicletas e avarias (e resolve avarias) e
+ * movimenta bicicletas entre estações (A14).
  * Depende de js/util.js e js/app.js.
  */
 (function () {
@@ -13,6 +14,7 @@
 
   const estado = { usuario: null, estacoes: [] };
   const ehAdmin = () => !!estado.usuario && estado.usuario.papel === "ADMINISTRADOR";
+  const ehOperador = () => !!estado.usuario && estado.usuario.papel === "OPERADOR_CAMPO";
   const PAPEIS_EQUIPE = ["ADMINISTRADOR", "OPERADOR_CAMPO"];
   const ROTULO_PAPEL = { ADMINISTRADOR: "Administrador", OPERADOR_CAMPO: "Operador de campo" };
 
@@ -117,6 +119,7 @@
     papel.textContent = ROTULO_PAPEL[estado.usuario.papel];
     papel.className = `selo ${ehAdmin() ? "ok" : "info"}`;
     for (const n of document.querySelectorAll("[data-so-admin]")) n.hidden = !ehAdmin();
+    for (const n of document.querySelectorAll("[data-so-operador]")) n.hidden = !ehOperador();
     $("avarias-ajuda").textContent = ehAdmin()
       ? "Reportadas pelos ciclistas ao devolver a bicicleta. Quem marca como resolvida é o operador de campo."
       : "Reportadas pelos ciclistas ao devolver a bicicleta. Depois do reparo, marque como resolvida.";
@@ -135,6 +138,11 @@
         await carregarBicicletas();
       }
       if (nome === "avarias") await carregarAvarias();
+      if (nome === "movimentar") {
+        await carregarEstacoes();
+        await carregarBicicletasDaOrigem();
+        await carregarRedistribuicoes();
+      }
       if (nome === "relatorios") await carregarEstacoes();
       if (nome === "auditoria") await carregarAuditoria();
       window.scrollTo({ top: 0 });
@@ -229,6 +237,9 @@
     if (!pares.length) $("bike-estacao").append(el("option", { value: "", text: "Cadastre uma estação primeiro", disabled: true, selected: true }));
     preencherSeletor($("filtro-bike-estacao"), estado.estacoes.map((e) => [e.id, e.nome]), "Todas as estações");
     preencherSeletor($("rel-estacao"), estado.estacoes.map((e) => [e.id, e.nome]), "Todas as estações");
+    const comVagas = estado.estacoes.map((e) => [e.id, `${e.nome} (${Util.plural(e.vagas_disponiveis, "vaga livre", "vagas livres")})`]);
+    preencherSeletor($("mov-origem"), estado.estacoes.map((e) => [e.id, `${e.nome} (${Util.plural(e.bicicletas_disponiveis, "disponível", "disponíveis")})`]), null);
+    preencherSeletor($("mov-destino"), comVagas, null);
   }
 
   async function alterarStatusEstacao(id, status, botao) {
@@ -436,6 +447,96 @@
 
   $("filtro-avaria-status").addEventListener("change", carregarAvarias);
   $("btn-atualizar-avarias").addEventListener("click", carregarAvarias);
+
+  // ==================================================================
+  // MOVIMENTAR BICICLETAS (só operador de campo) — HU 1
+  // ==================================================================
+  function idsMarcados() {
+    return Array.from($("mov-bicicletas").querySelectorAll("input:checked")).map((c) => parseInt(c.value, 10));
+  }
+
+  function vagasDoDestino() {
+    const destino = estado.estacoes.find((e) => String(e.id) === $("mov-destino").value);
+    return destino ? destino.vagas_disponiveis : null;
+  }
+
+  function atualizarResumoLote() {
+    const n = idsMarcados().length;
+    const vagas = vagasDoDestino();
+    $("mov-resumo").textContent =
+      `${Util.plural(n, "bicicleta marcada", "bicicletas marcadas")}` +
+      (vagas == null ? "" : ` · destino com ${Util.plural(vagas, "vaga livre", "vagas livres")}`);
+  }
+
+  async function carregarBicicletasDaOrigem() {
+    const lista = limpar($("mov-bicicletas"));
+    const origem = $("mov-origem").value;
+    let bicicletas = [];
+    if (origem) {
+      const r = await api.get(`/adminweb/bicicletas?estacao_id=${origem}&status=DISPONIVEL`);
+      if (r.ok) bicicletas = r.data;
+    }
+    for (const b of bicicletas) {
+      const marca = el("input", { type: "checkbox", value: String(b.id) });
+      marca.addEventListener("change", atualizarResumoLote);
+      lista.append(el("label", {}, marca, `#${b.id}`, el("span", { class: "mono opcional", text: b.qr_code })));
+    }
+    $("mov-bicicletas-vazio").hidden = bicicletas.length > 0;
+    atualizarResumoLote();
+  }
+
+  async function carregarRedistribuicoes() {
+    const r = await api.get("/adminweb/redistribuicoes");
+    if (!r.ok) return;
+    const corpo = limpar($("redistribuicoes-corpo"));
+    alternarTabela("redistribuicoes-tabela", "redistribuicoes-vazio", r.data.length > 0);
+    for (const m of r.data) {
+      corpo.append(
+        el(
+          "tr",
+          {},
+          celulaTexto(Util.dataHora(m.data_hora)),
+          celulaTexto(m.operador_email),
+          celulaTexto(nomeDaEstacao(m.estacao_origem_id)),
+          celulaTexto(nomeDaEstacao(m.estacao_destino_id)),
+          celulaTexto(`${m.bicicleta_ids.length} (${m.bicicleta_ids.map((id) => `#${id}`).join(", ")})`),
+        ),
+      );
+    }
+  }
+
+  $("form-movimentar").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const msg = $("movimentar-msg");
+    limparMsg(msg);
+    const botao = e.target.querySelector('button[type="submit"]');
+    const corpo = {
+      estacao_origem_id: parseInt($("mov-origem").value, 10),
+      estacao_destino_id: parseInt($("mov-destino").value, 10),
+      bicicleta_ids: idsMarcados(),
+    };
+    const problema = Util.problemaDoLote(
+      corpo.estacao_origem_id, corpo.estacao_destino_id, corpo.bicicleta_ids.length, vagasDoDestino(),
+    );
+    if (problema) return mostrarMsg(msg, problema, "error");
+    carregando(botao, true, "Movimentar", "Movimentando...");
+    const r = await api.post("/adminweb/redistribuicoes", corpo);
+    carregando(botao, false, "Movimentar");
+    // Lote recusado: só a mensagem do servidor; a tela fica como estava.
+    if (!r.ok) return mostrarMsg(msg, Util.erroTexto(r.data, "Não foi possível movimentar as bicicletas."), "error");
+    await carregarEstacoes();
+    mostrarMsg(
+      msg,
+      `${Util.plural(r.data.bicicleta_ids.length, "bicicleta movida", "bicicletas movidas")} de ${nomeDaEstacao(r.data.estacao_origem_id)} para ${nomeDaEstacao(r.data.estacao_destino_id)}.`,
+      "success",
+    );
+    await carregarBicicletasDaOrigem();
+    await carregarRedistribuicoes();
+  });
+
+  $("mov-origem").addEventListener("change", carregarBicicletasDaOrigem);
+  $("mov-destino").addEventListener("change", atualizarResumoLote);
+  $("btn-atualizar-redistribuicoes").addEventListener("click", carregarRedistribuicoes);
 
   // ==================================================================
   // RELATÓRIOS (só administrador)
