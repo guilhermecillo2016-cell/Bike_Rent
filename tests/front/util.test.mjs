@@ -191,3 +191,21 @@ test("situacaoDaCorrida: selo do histórico", () => {
   assert.deepEqual(U.situacaoDaCorrida({ em_andamento: false, cobranca_pendente: false, pagamento_status: "APROVADO", valor_total: 5 }), { rotulo: "Pago", tom: "ok" });
   assert.deepEqual(U.situacaoDaCorrida({ em_andamento: false, cobranca_pendente: false, pagamento_status: null, valor_total: 0 }), { rotulo: "Pago com pacote", tom: "ok" });
 });
+
+test("podeTracarRota: só estação operacional", () => {
+  assert.deepEqual(U.podeTracarRota({ status: "OPERACIONAL" }), { pode: true, motivo: "" });
+  const bloqueada = U.podeTracarRota({ status: "BLOQUEADA" });
+  assert.equal(bloqueada.pode, false);
+  assert.match(bloqueada.motivo, /bloqueada/);
+  assert.equal(U.podeTracarRota({ status: "EM_MANUTENCAO" }).pode, false);
+});
+
+test("tempoEstimado e resumoRota", () => {
+  assert.equal(U.tempoEstimado(0), "menos de 1 min");
+  assert.equal(U.tempoEstimado(45), "menos de 1 min");
+  assert.equal(U.tempoEstimado(600), "~10 min");
+  assert.equal(U.tempoEstimado(3900), "~1 h 05 min");
+  assert.equal(U.tempoEstimado(null), "menos de 1 min");
+  assert.equal(U.resumoRota({ distancia_metros: 2500, tempo_estimado_segundos: 600 }), "2,5 km · ~10 min");
+  assert.equal(U.resumoRota({ distancia_metros: 850, tempo_estimado_segundos: 204 }), "850 m · ~3 min");
+});

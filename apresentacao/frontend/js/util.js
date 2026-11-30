@@ -245,6 +245,29 @@
     return { rotulo: rotuloStatus(c.pagamento_status), tom: tomDoStatus(c.pagamento_status) };
   }
 
+  /** Rota até a estação (HU 3): só para estação OPERACIONAL (RN-03). */
+  function podeTracarRota(estacao) {
+    if (estacao.status === "OPERACIONAL") return { pode: true, motivo: "" };
+    return {
+      pode: false,
+      motivo: `Estação ${String(rotuloStatus(estacao.status)).toLowerCase()}: não oferece rota de retirada.`,
+    };
+  }
+
+  /** 45 -> "menos de 1 min"; 600 -> "~10 min"; 3900 -> "~1 h 05 min". */
+  function tempoEstimado(segundos) {
+    const total = Math.max(0, Math.round(Number(segundos) || 0));
+    if (total < 60) return "menos de 1 min";
+    const minutos = Math.round(total / 60);
+    if (minutos < 60) return `~${minutos} min`;
+    return `~${Math.floor(minutos / 60)} h ${dois(minutos % 60)} min`;
+  }
+
+  /** "2,5 km · ~10 min" a partir da resposta da rota. */
+  function resumoRota(rota) {
+    return `${distancia(rota.distancia_metros)} · ${tempoEstimado(rota.tempo_estimado_segundos)}`;
+  }
+
   /** Classe do pino do mapa conforme a disponibilidade da estação. */
   function tomDoPino(estacao) {
     if (estacao.status !== "OPERACIONAL") return "off";
@@ -290,6 +313,9 @@
     acaoAtalhoQr,
     trajetoDaCorrida,
     situacaoDaCorrida,
+    podeTracarRota,
+    tempoEstimado,
+    resumoRota,
     problemaDoLote,
     STATUS_BICICLETA,
     STATUS_ESTACAO,
