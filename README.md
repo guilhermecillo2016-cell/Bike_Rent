@@ -99,3 +99,6 @@ Com `PERSISTENCIA=postgres`, tudo fica no banco: estações, bicicletas, auditor
 
 Testes: `python -m pytest` roda tudo em memória. Os testes de banco usam um banco separado, `bike_rent_test` (crie com `createdb -U postgres bike_rent_test`), na mesma conexão do `.env`; sem `DATABASE_URL` eles são ignorados.
 
+#Medição de desempenho (RNF-06 e RNF-07)
+
+`pip install -r requirements-dev.txt` e depois `python scripts/carga/medir.py --leve` (memória e PostgreSQL, 60 s cada; o PostgreSQL usa o banco `bike_rent_test`). Também roda pela suíte com `python -m pytest -m desempenho` (desligado na suíte normal). Detalhes e resultados em `scripts/carga/README.md` e `scripts/carga/RESULTADOS.md`.
