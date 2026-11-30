@@ -42,11 +42,15 @@ from servicos_tecnicos.banco_de_dados.repositorios import (
 
 
 class MapaDeIdentidade:
-    """id -> objeto de domínio, para estações e bicicletas."""
+    """id -> objeto de domínio. Estações e bicicletas são carregadas aqui;
+    usuários, pacotes e pagamentos pelo CarregadorDeUsuarios ([C16])."""
 
     def __init__(self):
         self.estacoes: dict[int, Estacao] = {}
         self.bicicletas: dict[int, Bicicleta] = {}
+        self.usuarios: dict = {}
+        self.pacotes: dict = {}
+        self.pagamentos: dict = {}
 
     # --- Carregar ---------------------------------------------------------
     def estacao(self, id_: int) -> Optional[Estacao]:

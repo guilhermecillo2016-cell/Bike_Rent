@@ -19,18 +19,32 @@ from servicos_tecnicos.banco_de_dados.postgres.repositorios_frota import (
     RepositorioBicicletaPostgres,
     RepositorioEstacaoPostgres,
 )
+from servicos_tecnicos.banco_de_dados.postgres.repositorios_usuario import (
+    CarregadorDeUsuarios,
+    RepositorioCartaoPostgres,
+    RepositorioPacotePostgres,
+    RepositorioPagamentoPostgres,
+    RepositorioUsuarioPostgres,
+)
 
 
 def implementacoes() -> dict:
-    """Trilha A ([A17]): estação, bicicleta, auditoria e redistribuição,
-    compartilhando um mapa de identidade; e as consultas dos atributos
-    derivados ([A21]) que já leem tabelas do banco."""
+    """Trilha A ([A17]) e trilha C ([C16]), compartilhando um mapa de
+    identidade; e as consultas dos atributos derivados ([A21]) que já leem
+    tabelas do banco."""
     mapa = MapaDeIdentidade()
+    carregador = CarregadorDeUsuarios(mapa)
+    usuario = RepositorioUsuarioPostgres(carregador)
+    pacote = RepositorioPacotePostgres(carregador, usuario)
     redistribuicao = RepositorioRedistribuicaoPostgres(mapa)
     return {
         "estacao": RepositorioEstacaoPostgres(mapa),
         "bicicleta": RepositorioBicicletaPostgres(mapa),
         "auditoria": RepositorioAuditoriaPostgres(),
         "redistribuicao": redistribuicao,
+        "usuario": usuario,
+        "cartao": RepositorioCartaoPostgres(usuario),
+        "pacote": pacote,
+        "pagamento": RepositorioPagamentoPostgres(carregador, pacote),
         "consultas": ConsultasPostgres(redistribuicao, ConsultasMemoria()),
     }
