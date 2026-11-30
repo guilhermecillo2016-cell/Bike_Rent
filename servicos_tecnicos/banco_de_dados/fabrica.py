@@ -28,6 +28,7 @@ from servicos_tecnicos.banco_de_dados.repositorios import (
     RepositorioLocacao,
     RepositorioPacote,
     RepositorioPagamento,
+    RepositorioRedistribuicao,
     RepositorioUsuario,
 )
 
@@ -46,6 +47,7 @@ class Repositorios:
     avaria: RepositorioAvaria
     comprovante: RepositorioComprovante
     auditoria: RepositorioAuditoria
+    redistribuicao: RepositorioRedistribuicao
 
 
 def repositorios_em_memoria() -> Repositorios:
@@ -61,6 +63,7 @@ def repositorios_em_memoria() -> Repositorios:
         repository_locacao,
         repository_pacote,
         repository_pagamento,
+        repository_redistribuicao,
         repository_usuario,
     )
 
@@ -75,6 +78,7 @@ def repositorios_em_memoria() -> Repositorios:
         avaria=repository_avaria.padrao,
         comprovante=repository_comprovante.padrao,
         auditoria=repository_auditoria.padrao,
+        redistribuicao=repository_redistribuicao.padrao,
     )
 
 

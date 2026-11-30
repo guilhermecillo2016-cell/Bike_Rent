@@ -34,6 +34,7 @@ if TYPE_CHECKING:
     from dominio.pacote.pacote_minutos import PacoteMinutos
     from dominio.pagamento.cartao import Cartao
     from dominio.pagamento.pagamento import Pagamento
+    from dominio.redistribuicao.redistribuicao_frota import RedistribuicaoFrota
     from dominio.usuario.usuario import Usuario
     from servicos_tecnicos.banco_de_dados.enums import TipoPagamento
 
@@ -187,3 +188,12 @@ class RepositorioAuditoria(Repositorio["EventoAuditoria"]):
 
     @abstractmethod
     def get_by_id(self, auditoria_id: int) -> Optional["EventoAuditoria"]: ...
+
+
+class RepositorioRedistribuicao(Repositorio["RedistribuicaoFrota"]):
+    """Redistribuições de frota ([A8]). Guarda a redistribuição
+    (REDISTRIBUICAO_FROTA) e um item por bicicleta do lote
+    (REDISTRIBUICAO_ITEM, tabela de associação com chave composta)."""
+
+    @abstractmethod
+    def get_by_id(self, redistribuicao_id: int) -> Optional["RedistribuicaoFrota"]: ...
