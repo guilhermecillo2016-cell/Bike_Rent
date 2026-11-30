@@ -6,26 +6,39 @@ Schemas (formato dos dados) do domínio Usuario — Histórias:
 já que essa história exige um ciclista autenticado.
 """
 
+import re
 from typing import Optional
-from pydantic import BaseModel, EmailStr, Field
+
+from pydantic import BaseModel, EmailStr, Field, field_validator
+
+from dominio import tamanhos
 from servicos_tecnicos.banco_de_dados.enums import PapelUsuario
 
 
 class UsuarioCreate(BaseModel):
-    nome: str
-    email: EmailStr
+    nome: str = Field(max_length=tamanhos.USUARIO_NOME)
+    email: EmailStr = Field(max_length=tamanhos.USUARIO_EMAIL)
     senha: str = Field(min_length=6)
     cpf: str
-    telefone: str
-    endereco: Optional[str] = None
+    telefone: str = Field(max_length=tamanhos.USUARIO_TELEFONE)
+    endereco: Optional[str] = Field(default=None, max_length=tamanhos.USUARIO_ENDERECO)
+
+    @field_validator("cpf")
+    @classmethod
+    def _cpf_cabe(cls, cpf: str) -> str:
+        """CHAR(11): com ou sem pontuação, não pode passar de 11 dígitos
+        (422). Menos de 11 continua caindo na validação do CPF (400)."""
+        if len(re.sub(r"\D", "", cpf)) > tamanhos.USUARIO_CPF:
+            raise ValueError(f"O CPF tem {tamanhos.USUARIO_CPF} dígitos")
+        return cpf
 
 
 class AdminCreate(BaseModel):
     """Cadastro de administrador — só o essencial (Pessoa: nome/email/senha).
     Sem CPF/telefone: administrador não é um ciclista."""
 
-    nome: str
-    email: EmailStr
+    nome: str = Field(max_length=tamanhos.USUARIO_NOME)
+    email: EmailStr = Field(max_length=tamanhos.USUARIO_EMAIL)
     senha: str = Field(min_length=6)
 
 

@@ -8,11 +8,13 @@ from typing import Optional
 from datetime import datetime
 from pydantic import BaseModel, Field
 
+from dominio import tamanhos
+
 from servicos_tecnicos.banco_de_dados.enums import StatusPagamento
 
 
 class LocacaoCreate(BaseModel):
-    qr_code: str = Field(min_length=1)
+    qr_code: str = Field(min_length=1, max_length=tamanhos.BICICLETA_QR_CODE)
 
 
 class LocacaoPublic(BaseModel):
@@ -35,7 +37,7 @@ class LocacaoAndamento(BaseModel):
 
 class EncerrarLocacaoRequest(BaseModel):
     estacao_id: int = Field(gt=0)
-    descricao_avaria: Optional[str] = Field(default=None, max_length=500)
+    descricao_avaria: Optional[str] = Field(default=None, max_length=tamanhos.AVARIA_DESCRICAO)
 
 class LocacaoEncerrada(BaseModel):
     locacao_id: int

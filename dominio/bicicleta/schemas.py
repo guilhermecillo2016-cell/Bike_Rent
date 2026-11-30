@@ -7,6 +7,8 @@ para a equipe (administrador e operador de campo).
 
 from pydantic import BaseModel, Field
 
+from dominio import tamanhos
+
 from servicos_tecnicos.banco_de_dados.enums import StatusBicicleta
 
 
@@ -28,4 +30,4 @@ class BicicletaPublic(BaseModel):
     bloqueio_pendente: bool
 
 class QrValidarRequest(BaseModel):
-    qr_code : str = Field(min_length=1)
+    qr_code : str = Field(min_length=1, max_length=tamanhos.BICICLETA_QR_CODE)
