@@ -19,24 +19,6 @@ def emitir(locacao: Locacao, pagamento=None) -> ComprovanteViagem:
     return repositorios().comprovante.create(locacao, pagamento)
 
 
-def _descrever_cartao(usuario, token) -> str:
-    """Cartão usado, entre os cartões do próprio usuário ([C15])."""
-    for c in usuario.cartoes:
-        if c.token == token:
-            tipo = "crédito" if c.tipo in ("credito", "CARTAO_CREDITO") else "débito"
-            return f"{c.bandeira} {tipo} final {c.ultimos_digitos}"
-    return "Cartão"
-
-
-def _metodo(locacao: Locacao, pagamento) -> str:
-    if (locacao.valor_total or 0) == 0:
-        return "Pago com pacote de minutos"
-    if pagamento is None:
-        return "Cobrança pendente"
-    cartao = _descrever_cartao(locacao.usuario, pagamento.token_cartao)
-    return f"Pacote de minutos + {cartao}" if locacao.minutos_pacote else cartao
-
-
 def to_public(c: ComprovanteViagem, locacao: Locacao) -> ComprovantePublic:
     pagamento = c.pagamento if c.pagamento_id else None
     return ComprovantePublic(
@@ -49,8 +31,8 @@ def to_public(c: ComprovanteViagem, locacao: Locacao) -> ComprovantePublic:
         duracao_minutos=locacao.duracao_minutos or 0,
         minutos_pacote=locacao.minutos_pacote,
         tarifa_aplicada=c.tarifa_aplicada,
-        metodo_pagamento=_metodo(locacao, pagamento),
-        pago_com_pacote=(locacao.valor_total or 0) == 0,
+        metodo_pagamento=c.forma_de_pagamento(),  # regra no próprio comprovante ([B21])
+        pago_com_pacote=c.pago_com_pacote,
         pagamento_status=pagamento.status if pagamento else None,
     )
 

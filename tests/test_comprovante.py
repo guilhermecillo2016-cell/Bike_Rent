@@ -148,3 +148,72 @@ def test_a_verificacao_pega_o_vazamento(vazado, esperado):
 def test_microssegundos_com_123_na_data_nao_sao_vazamento():
     assert _vazamentos({"data_emissao": "2026-11-30T04:10:46.123022Z",
                         "metodo_pagamento": "Visa crédito final 1111"}) == []
+
+# --- [B21] ComprovanteViagem.gerar_extrato_formatado() (método do diagrama) ---------
+def _comprovante_de(loc):
+    return memoria.comprovantes[next(c for c, v in memoria.comprovantes.items() if v.locacao is loc)]
+
+
+def test_extrato_com_pagamento_no_cartao():
+    loc, _ = _encerrar(120)
+    extrato = _comprovante_de(loc).gerar_extrato_formatado()
+    assert isinstance(extrato, str)
+    assert "Trajeto: Origem → Destino" in extrato
+    assert "Duração: 2 min" in extrato and "Minutos do pacote usados: 0 min" in extrato
+    valor = f"{loc.valor_total:.2f}".replace(".", ",")
+    assert f"Tarifa aplicada: R$ {valor}" in extrato
+    assert "Pagamento: Visa crédito final 1111" in extrato
+    assert "Situação do pagamento: aprovado" in extrato
+    assert NUMERO not in extrato
+
+
+def test_extrato_sem_pagamento_quando_o_pacote_cobriu_tudo():
+    loc, _ = _encerrar(120, pacote_min=30)
+    extrato = _comprovante_de(loc).gerar_extrato_formatado()
+    assert "Pagamento: Pago com pacote de minutos" in extrato
+    assert "Tarifa aplicada: R$ 0,00" in extrato and "Minutos do pacote usados: 2 min" in extrato
+    assert "Situação do pagamento" not in extrato
+
+
+def test_extrato_com_cobranca_pendente_e_emissao_no_horario_de_brasilia(monkeypatch):
+    from dominio.bicicleta.bicicleta import Bicicleta
+    from dominio.comprovante.comprovante_viagem import ComprovanteViagem
+    from dominio.estacao.estacao import Estacao
+    from dominio.locacao.locacao import Locacao
+    from dominio.tempo import UTC
+    from servicos_tecnicos.banco_de_dados import fabrica
+
+    # objetos montados à mão: o método não pode precisar de repositório
+    def sem_repositorio():
+        raise AssertionError("gerar_extrato_formatado não usa repositório")
+
+    monkeypatch.setattr(fabrica, "repositorios", sem_repositorio)
+    origem, destino = Estacao(1, "A", "Rua", 5), Estacao(2, "B", "Rua", 5)
+    loc = Locacao(Usuario("Cid", "cid@x.com"), Bicicleta(1, "QR"), origem,
+                  data_hora_inicio=datetime(2026, 11, 30, 15, 0, tzinfo=UTC))
+    loc.encerrar_locacao(destino, agora=datetime(2026, 11, 30, 15, 4, 30, tzinfo=UTC))
+    comprovante = ComprovanteViagem(loc, None, id_comprovante=7)
+    comprovante.data_emissao = datetime(2026, 11, 30, 15, 5, tzinfo=UTC)  # 12:05 em Brasília
+
+    extrato = comprovante.gerar_extrato_formatado()
+    assert extrato.splitlines()[0] == "BIKE RENT - COMPROVANTE DE VIAGEM Nº 7"
+    assert "Emitido em: 30/11/2026 12:05 (horário de Brasília)" in extrato
+    assert "Trajeto: A → B" in extrato and "Duração: 5 min" in extrato
+    assert "Pagamento: Cobrança pendente" in extrato
+
+
+def test_reais_com_milhar():
+    from decimal import Decimal
+
+    from dominio.comprovante.comprovante_viagem import _reais
+
+    assert _reais(Decimal("1234.5")) == "R$ 1.234,50"
+    assert _reais(Decimal("3")) == "R$ 3,00"
+
+
+def test_json_do_comprovante_nao_muda():
+    loc, _ = _encerrar(120)
+    corpo = comprovante_service.obter_do_ciclista(loc.id, EMAIL).model_dump()
+    assert set(corpo) == {"id", "locacao_id", "data_emissao", "trajeto", "data_hora_inicio",
+                          "data_hora_fim", "duracao_minutos", "minutos_pacote", "tarifa_aplicada",
+                          "metodo_pagamento", "pago_com_pacote", "pagamento_status"}
