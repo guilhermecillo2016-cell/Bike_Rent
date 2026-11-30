@@ -50,7 +50,8 @@ from dominio.locacao.schemas import (
     LocacaoPublic,
     LocacaoAndamento,
     LocacaoEncerrada,
-    EncerrarLocacaoRequest
+    EncerrarLocacaoRequest,
+    HistoricoCorrida,
 )
 from dominio.locacao import service as locacao_service
 
@@ -148,6 +149,16 @@ def iniciar_locacao(
     except bicicleta_service.BicicletaIndisponivel as e:
         return _resposta_indisponivel(e)
     return locacao_service.to_public(locacao)
+
+@router.get("/locacoes", response_model=list[HistoricoCorrida])
+def historico_de_corridas(
+    limite: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    usuario: Usuario = Depends(usuario_service.get_current_user),
+):
+    """Histórico do ciclista autenticado, da mais recente para a mais antiga (HU 4)."""
+    return locacao_service.listar_historico(usuario.email, limite, offset)
+
 
 @router.get(
     "/locacoes/ativa",

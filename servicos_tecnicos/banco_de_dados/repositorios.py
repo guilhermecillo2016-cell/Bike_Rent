@@ -106,6 +106,13 @@ class RepositorioLocacao(Repositorio["Locacao"]):
     @abstractmethod
     def get_ativa_by_usuario(self, usuario_email: str) -> Optional["Locacao"]: ...
 
+    @abstractmethod
+    def list_by_usuario(
+        self, usuario: "Usuario", limite: int = 20, deslocamento: int = 0,
+    ) -> list["Locacao"]:
+        """Corridas do usuário, da mais recente para a mais antiga, em páginas
+        (histórico da HU 4, [B14])."""
+
 
 class RepositorioPacote(Repositorio["PacoteMinutos"]):
     @abstractmethod

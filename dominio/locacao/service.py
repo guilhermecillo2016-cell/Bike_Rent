@@ -17,7 +17,7 @@ from dominio.usuario import service as usuario_service
 from dominio.pagamento import service as pagamento_service
 from dominio.pacote import service as pacote_service
 
-from dominio.locacao.schemas import LocacaoPublic, LocacaoAndamento, LocacaoEncerrada
+from dominio.locacao.schemas import HistoricoCorrida, LocacaoPublic, LocacaoAndamento, LocacaoEncerrada
 
 from dominio.avaria import service as avaria_service
 
@@ -47,6 +47,29 @@ def to_public(locacao: Locacao) -> LocacaoPublic:
         data_hora_inicio=locacao.data_hora_inicio,
         em_andamento=locacao.em_andamento,
     )
+
+
+def to_historico(locacao: Locacao) -> HistoricoCorrida:
+    pagamento = locacao.ultimo_pagamento()
+    return HistoricoCorrida(
+        locacao_id=locacao.id,
+        data_hora_inicio=locacao.data_hora_inicio,
+        data_hora_fim=locacao.data_hora_fim,
+        em_andamento=locacao.em_andamento,
+        estacao_origem_nome=locacao.estacao_origem.nome,
+        estacao_destino_nome=locacao.estacao_destino.nome if locacao.estacao_destino else None,
+        duracao_minutos=locacao.duracao_minutos,
+        valor_total=locacao.valor_total,
+        pagamento_status=pagamento.status if pagamento else None,
+        cobranca_pendente=locacao.tem_cobranca_pendente(),
+        comprovante_id=locacao.comprovante.id if locacao.comprovante else None,
+    )
+
+
+def listar_historico(usuario_email: str, limite: int = 20, deslocamento: int = 0) -> list[HistoricoCorrida]:
+    """Corridas do ciclista, da mais recente para a mais antiga (HU 4, [B14])."""
+    usuario = usuario_service.obter_usuario(usuario_email)
+    return [to_historico(l) for l in repositorios().locacao.list_by_usuario(usuario, limite, deslocamento)]
 
 
 SEM_CARTAO = "Cadastre um cartão de crédito para alugar uma bicicleta"
