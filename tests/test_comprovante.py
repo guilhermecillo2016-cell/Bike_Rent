@@ -96,7 +96,55 @@ def test_locacao_inexistente_404():
     assert e.value.status_code == 404
 
 
+CVV = "123"
+CAMPOS_DE_CVV = ("cvv", "cvc", "codigo_seguranca", "codigo_de_seguranca")
+
+
+def _vazamentos(dados, caminho=""):
+    """Dados sensíveis de cartão no JSON do comprovante (RNF-09), olhando a
+    estrutura e não o texto solto: (a) o número completo em algum valor,
+    (b) um campo de CVV, (c) um valor de texto igual ao CVV. Campos de data
+    (data_*) ficam de fora: os microssegundos podem conter "123" por acaso."""
+    achados = []
+    if isinstance(dados, dict):
+        for chave, valor in dados.items():
+            onde = f"{caminho}.{chave}" if caminho else chave
+            if chave.lower() in CAMPOS_DE_CVV:
+                achados.append(f"campo de CVV: {onde}")
+            if chave.startswith("data_"):
+                continue
+            achados += _vazamentos(valor, onde)
+    elif isinstance(dados, list):
+        for i, item in enumerate(dados):
+            achados += _vazamentos(item, f"{caminho}[{i}]")
+    elif isinstance(dados, str):
+        if NUMERO in "".join(c for c in dados if c.isdigit()):
+            achados.append(f"número completo em {caminho}")
+        if dados.strip() == CVV:
+            achados.append(f"CVV em {caminho}")
+    return achados
+
+
 def test_nunca_expoe_numero_completo():
     loc, _ = _encerrar()
-    corpo = comprovante_service.obter_do_ciclista(loc.id, EMAIL).model_dump_json()
-    assert NUMERO not in corpo and "123" not in corpo.replace("1111", "")
+    corpo = comprovante_service.obter_do_ciclista(loc.id, EMAIL).model_dump(mode="json")
+    assert _vazamentos(corpo) == []
+
+
+@pytest.mark.parametrize(
+    "vazado, esperado",
+    [
+        ({"metodo_pagamento": "Visa crédito", "cvv": "123"}, "campo de CVV: cvv"),
+        ({"pagamento": {"CVC": "999"}}, "campo de CVV: pagamento.CVC"),
+        ({"metodo_pagamento": "Visa 4111111111111111"}, "número completo em metodo_pagamento"),
+        ({"metodo_pagamento": "Visa 4111 1111 1111 1111"}, "número completo em metodo_pagamento"),
+        ({"extras": ["ok", "123"]}, "CVV em extras[1]"),
+    ],
+)
+def test_a_verificacao_pega_o_vazamento(vazado, esperado):
+    assert esperado in _vazamentos({"id": 1, "data_emissao": "2026-11-30T04:10:46.123022Z", **vazado})
+
+
+def test_microssegundos_com_123_na_data_nao_sao_vazamento():
+    assert _vazamentos({"data_emissao": "2026-11-30T04:10:46.123022Z",
+                        "metodo_pagamento": "Visa crédito final 1111"}) == []
