@@ -13,7 +13,7 @@
       href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="style.css?v=6" />
+    <link rel="stylesheet" href="style.css?v=7" />
   </head>
   <body>
     <!-- =============================================================
@@ -171,6 +171,10 @@
             <div id="mapa" role="img" aria-label="Mapa com as estações"></div>
           </div>
           <div class="aviso info" id="mapa-aviso" hidden></div>
+          <div class="aviso info rota-info" id="rota-info" hidden>
+            <span id="rota-texto"></span>
+            <button class="btn-link" id="btn-limpar-rota" type="button">Limpar rota</button>
+          </div>
           <div class="est-lista" id="est-lista"></div>
           <div class="vazio" id="est-vazio" hidden>Nenhuma estação cadastrada ainda.</div>
           <div class="msg" id="est-msg"></div>
@@ -440,8 +444,8 @@
       <button class="btn" id="btn-fechar-comprovante" type="button">Fechar</button>
     </dialog>
 
-    <script src="js/util.js?v=6"></script>
+    <script src="js/util.js?v=7"></script>
     <script src="js/app.js?v=4"></script>
-    <script src="js/ciclista.js?v=6"></script>
+    <script src="js/ciclista.js?v=7"></script>
   </body>
 </html>

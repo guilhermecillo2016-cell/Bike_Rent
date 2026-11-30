@@ -189,7 +189,7 @@
   // ==================================================================
   // ESTAÇÕES (lista + mapa)
   // ==================================================================
-  const mapa = { mapa: null, camada: null, eu: null, ajustado: false };
+  const mapa = { mapa: null, camada: null, eu: null, ajustado: false, rota: null };
 
   async function carregarEstacoes(silencioso) {
     const consulta = estado.pos ? `?lat=${estado.pos.lat}&lng=${estado.pos.lng}` : "";
@@ -239,8 +239,59 @@
   function renderEstacoes() {
     const lista = limpar($("est-lista"));
     $("est-vazio").hidden = estado.estacoes.length > 0;
-    for (const e of estado.estacoes) lista.append(cartaoEstacao(e));
+    for (const e of estado.estacoes) lista.append(itemEstacao(e));
   }
+
+  /** Cartão da estação + "Como chegar" (fora do cartão: botão não vai dentro de botão). */
+  function itemEstacao(e) {
+    return el("div", { class: "est-item" }, cartaoEstacao(e), ...botaoComoChegar(e, "btn secondary pequeno btn-rota"));
+  }
+
+  /** Botão "Como chegar"; estação não operacional: desabilitado, com o motivo, sem chamar a API. */
+  function botaoComoChegar(e, classe) {
+    const regra = Util.podeTracarRota(e);
+    const botao = el("button", {
+      type: "button", class: classe, text: "Como chegar", disabled: !regra.pode,
+      title: regra.motivo || null, onclick: () => comoChegar(e),
+    });
+    return regra.pode ? [botao] : [botao, el("small", { class: "rota-motivo", text: regra.motivo })];
+  }
+
+  async function comoChegar(e) {
+    limparMsg($("est-msg"));
+    if (!estado.pos) {
+      try {
+        estado.pos = await App.localizar(); // pede a permissão do navegador
+      } catch (erro) {
+        return mostrarMsg(
+          $("est-msg"),
+          `${erro.message} Para ver a rota, permita o acesso à localização. A lista de estações continua funcionando.`,
+          "error",
+        );
+      }
+    }
+    const r = await api.get(`/webclient/estacoes/${e.id}/rota?lat=${estado.pos.lat}&lng=${estado.pos.lng}`);
+    if (!r.ok) return mostrarMsg($("est-msg"), Util.erroTexto(r.data, "Não foi possível calcular a rota."), "error");
+    await desenharRota(e, r.data);
+  }
+
+  async function desenharRota(e, rota) {
+    $("rota-texto").textContent = `Até ${e.nome}: ${Util.resumoRota(rota)}`;
+    $("rota-info").hidden = false;
+    await atualizarMapa();
+    if (!mapa.mapa) return; // sem mapa (sem internet): fica só a distância e o tempo
+    const L = window.L;
+    limparRota(false);
+    mapa.rota = L.polyline(rota.geometria, { color: "#2F8F4E", weight: 5, opacity: 0.85 }).addTo(mapa.mapa);
+    mapa.mapa.fitBounds(mapa.rota.getBounds(), { padding: [40, 40], maxZoom: 17 });
+  }
+
+  function limparRota(esconderTexto = true) {
+    if (mapa.rota) mapa.rota.remove();
+    mapa.rota = null;
+    if (esconderTexto) $("rota-info").hidden = true;
+  }
+  $("btn-limpar-rota").addEventListener("click", () => limparRota());
 
   function selecionarEstacao(id, focarMapa) {
     estado.selecionada = id;
@@ -267,6 +318,7 @@
           ? `${Util.plural(e.bicicletas_disponiveis, "bicicleta pronta", "bicicletas prontas")} · ${Util.plural(e.vagas_livres, "vaga livre", "vagas livres")}`
           : Util.rotuloStatus(e.status),
       }),
+      el("div", { class: "popup-rota" }, ...botaoComoChegar(e, "btn pequeno")),
     );
   }
 
