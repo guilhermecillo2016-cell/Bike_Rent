@@ -1,9 +1,9 @@
 """
 dominio/relatorio/schemas.py
 ------------------------------
-Formato do relatório analítico do administrador (UC3, RF-17). Os campos
-principais são os do RelatorioAnalitico do diagrama de projeto; nada
-disso é guardado, o relatório é calculado a cada pedido.
+Saída da API do relatório analítico (UC3, RF-17), montada a partir da classe
+RelatorioAnalitico do diagrama (relatorio_analitico.py, [A19]). Nada disso é
+guardado: o relatório é calculado a cada pedido.
 """
 
 from datetime import date, datetime
@@ -20,7 +20,7 @@ class HorarioPico(BaseModel):
     locacoes_na_hora_pico: int
 
 
-class RelatorioAnalitico(BaseModel):
+class RelatorioAnaliticoPublic(BaseModel):
     data_geracao: datetime
 
     # filtros aplicados (None = sem filtro)

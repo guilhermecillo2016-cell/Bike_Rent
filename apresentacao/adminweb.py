@@ -38,7 +38,7 @@ from dominio.auditoria import service as auditoria_service
 from dominio.redistribuicao.schemas import RedistribuicaoCreate, RedistribuicaoPublic
 from dominio.redistribuicao import service as redistribuicao_service
 
-from dominio.relatorio.schemas import RelatorioAnalitico
+from dominio.relatorio.schemas import RelatorioAnaliticoPublic
 from dominio.relatorio import service as relatorio_service
 
 # Troque por uma variável de ambiente em produção:
@@ -213,7 +213,7 @@ def listar_redistribuicoes(_usuario=Depends(equipe)):
 # ------------------------------------------------------------------
 # Monitorar desempenho (UC3, RN-11) — relatórios só do administrador.
 # ------------------------------------------------------------------
-@router.get("/relatorios", response_model=RelatorioAnalitico)
+@router.get("/relatorios", response_model=RelatorioAnaliticoPublic)
 def gerar_relatorio(
     inicio: Optional[date] = None,
     fim: Optional[date] = None,
