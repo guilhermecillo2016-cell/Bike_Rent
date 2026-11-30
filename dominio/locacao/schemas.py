@@ -35,6 +35,21 @@ class LocacaoAndamento(BaseModel):
     minutos_pacote: int           # quanto do saldo do pacote cobriria a corrida
     custo_estimado: float         # só o excedente, já descontado o pacote
 
+class HistoricoCorrida(BaseModel):
+    """Item do histórico de corridas do ciclista (HU 4, [B14])."""
+    locacao_id: int
+    data_hora_inicio: datetime
+    data_hora_fim: Optional[datetime] = None      # None enquanto a corrida não termina
+    em_andamento: bool
+    estacao_origem_nome: str
+    estacao_destino_nome: Optional[str] = None
+    duracao_minutos: Optional[int] = None
+    valor_total: Optional[float] = None            # só o excedente (RN-04/RN-05)
+    pagamento_status: Optional[StatusPagamento] = None
+    cobranca_pendente: bool
+    comprovante_id: Optional[int] = None
+
+
 class EncerrarLocacaoRequest(BaseModel):
     estacao_id: int = Field(gt=0)
     descricao_avaria: Optional[str] = Field(default=None, max_length=tamanhos.AVARIA_DESCRICAO)
