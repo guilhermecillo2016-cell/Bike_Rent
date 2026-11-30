@@ -27,9 +27,6 @@ bicicletas: dict[int, "object"] = {}
 # id do pacote -> PacoteMinutos
 pacotes: dict[int, "object"] = {}
 
-# email do usuário -> lista de Cartao
-cartoes: dict[str, list] = {}
-
 # id da locação -> Locacao
 locacoes: dict[int, "object"] = {}
 

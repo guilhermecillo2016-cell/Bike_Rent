@@ -129,8 +129,9 @@ class RepositorioPagamento(Repositorio["Pagamento"]):
 
 
 class RepositorioCartao(Repositorio["Cartao"]):
-    """Cartões por e-mail do dono, até a [C15] ligar Cartao ao Usuario por
-    objeto e a [A23] trazer `id_cartao`. O token identifica o cartão."""
+    """Cartões do usuário dono (achado pelo e-mail). Desde a [C15] a lista
+    fica no próprio Usuario (`Usuario.cartoes`); o repositório só persiste e
+    delega a ele. O token identifica o cartão na API."""
 
     @abstractmethod
     def add_cartao(self, email_usuario: str, cartao: "Cartao") -> "Cartao": ...
