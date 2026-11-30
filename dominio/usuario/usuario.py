@@ -7,13 +7,15 @@ Classe `Usuario` do diagrama: ciclista, operador de campo ou administrador.
 from datetime import datetime
 from typing import Optional
 
+from dominio.tempo import agora as agora_utc, como_utc
 from servicos_tecnicos.banco_de_dados import memoria
 from servicos_tecnicos.banco_de_dados.enums import PapelUsuario
 from servicos_tecnicos.seguranca import conferir_senha, gerar_hash
 
 
 class Usuario:
-    """O e-mail identifica o usuário (não há id numérico).
+    """`id_usuario` é dado pelo repositório ao salvar ([A23]); o e-mail
+    continua sendo a chave de busca (login, cartões, pacotes).
 
     Construtor do diagrama: Usuario(nome, email, cpf, papel). A senha não faz
     parte dele: entra por `definir_senha()` (ou, para quem já tem o hash
@@ -30,7 +32,9 @@ class Usuario:
         senha_hash: Optional[str] = None,
         telefone: Optional[str] = None,
         endereco: Optional[str] = None,
+        id_usuario: Optional[int] = None,
     ):
+        self.id_usuario = id_usuario
         self.nome = nome
         self.email = email
         # cpf/telefone só existem para ciclistas; administrador não os possui
@@ -62,7 +66,7 @@ class Usuario:
 
     def tem_pacote_minutos_ativo(self, agora: Optional[datetime] = None) -> bool:
         """Tem pacote ativo, com saldo e dentro da validade."""
-        agora = agora or datetime.now()
+        agora = como_utc(agora) or agora_utc()
         return any(
             p.usuario_email == self.email
             and p.ativo
