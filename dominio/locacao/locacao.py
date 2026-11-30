@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, ClassVar, Optional
 
 from dominio.dinheiro import ZERO, dinheiro
 from dominio.tempo import agora as agora_utc, como_utc
+from servicos_tecnicos.banco_de_dados.enums import StatusPagamento
 
 if TYPE_CHECKING:
     from dominio.bicicleta.bicicleta import Bicicleta
@@ -70,6 +71,17 @@ class Locacao:
         """Chamado pelo construtor de Pagamento (idempotente)."""
         if not any(p is pagamento for p in self.pagamentos):
             self.pagamentos.append(pagamento)
+
+    def ultimo_pagamento(self) -> Optional["Pagamento"]:
+        """O pagamento mais recente desta corrida (lista guardada), ou None."""
+        return self.pagamentos[-1] if self.pagamentos else None
+
+    def tem_cobranca_pendente(self) -> bool:
+        """Encerrada, com valor a cobrar e sem pagamento aprovado ([B14])."""
+        if self.em_andamento or not self.valor_total:
+            return False
+        pagamento = self.ultimo_pagamento()
+        return pagamento is None or pagamento.status != StatusPagamento.APROVADO
 
     def _registrar_comprovante(self, comprovante: "ComprovanteViagem") -> None:
         """Chamado pelo construtor de ComprovanteViagem (um por locação)."""
