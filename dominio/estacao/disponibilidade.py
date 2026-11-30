@@ -15,7 +15,8 @@ dependem dos ORMs do projeto e estão isolados em `_estacoes` e
 from fastapi import HTTPException, status
 
 from dominio.estacao import service as estacao_service
-from dominio.estacao.schemas_disponibilidade import EstacaoDisponibilidade
+from dominio.erros import RequisicaoInvalida
+from dominio.estacao.schemas_disponibilidade import EstacaoDisponibilidade, RotaEstacao
 from dominio.geolocalizacao.geolocalizacao import Geolocalizacao
 from servicos_tecnicos import mapas
 from servicos_tecnicos.banco_de_dados.enums import StatusBicicleta, StatusEstacao
@@ -100,3 +101,23 @@ def proximas_com_vaga(lat, lng, n=3, *, estacoes=None, contar_bicicletas=None):
         posicao.latitude, posicao.longitude, n, estacoes=candidatas
     )
     return [_item(e, contar, dist) for e, dist in pares]
+
+
+def rota_ate_estacao(lat: float, lng: float, estacao_id: int) -> RotaEstacao:
+    """Rota de (lat, lng) até a estação (HU 3, RF-05, [B16]).
+
+    404 estação inexistente; 400 coordenada inválida; 409 estação não
+    operacional (a própria Estacao decide: não oferece rota de retirada).
+    """
+    estacao = estacao_service.obter_estacao(estacao_id)
+    try:
+        origem = Geolocalizacao(lat, lng)
+    except ValueError as erro:
+        raise RequisicaoInvalida(str(erro)) from erro
+    estacao.exigir_operacional()
+    r = mapas.rota(origem, estacao)
+    return RotaEstacao(
+        distancia_metros=r.distancia_metros,
+        tempo_estimado_segundos=r.tempo_estimado_segundos,
+        geometria=r.geometria,
+    )

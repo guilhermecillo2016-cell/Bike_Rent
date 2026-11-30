@@ -98,11 +98,15 @@ class Estacao:
     def possui_bicicleta_disponivel(self) -> bool:
         return self.quantidade_bicicletas_disponiveis() > 0
 
-    def exigir_vaga_livre(self) -> None:
-        """409 se não está OPERACIONAL (bloqueada ou em manutenção não recebe
-        nem libera bicicletas) ou se está lotada."""
+    def exigir_operacional(self) -> None:
+        """409 se não está OPERACIONAL: bloqueada ou em manutenção não recebe
+        nem libera bicicletas (RN-03), então também não oferece rota ([B16])."""
         if self.status != StatusEstacao.OPERACIONAL:
             raise ConflitoDeRegra("A estação não está operacional")
+
+    def exigir_vaga_livre(self) -> None:
+        """409 se não está OPERACIONAL ou se está lotada."""
+        self.exigir_operacional()
         if self.vagas_disponiveis <= 0:
             raise ConflitoDeRegra("A estação está lotada")
 
