@@ -112,6 +112,16 @@ class RepositorioLocacaoPostgres(RepositorioLocacao):
     def list_all(self) -> list[Locacao]:
         return [self.get_by_id(i) for i in _ids(select(t_locacao.c.id).order_by(t_locacao.c.id))]
 
+    def list_by_usuario(self, usuario, limite: int = 20, deslocamento: int = 0) -> list[Locacao]:
+        """Só a página pedida vem do banco (ORDER BY ... LIMIT/OFFSET)."""
+        ids = _ids(
+            select(t_locacao.c.id)
+            .where(t_locacao.c.usuario_id == usuario.id_usuario)
+            .order_by(t_locacao.c.data_hora_inicio.desc(), t_locacao.c.id.desc())
+            .limit(limite).offset(deslocamento)
+        )
+        return [self.get_by_id(i) for i in ids]
+
     def salvar(self, locacao: Locacao) -> Locacao:
         valores = {
             "data_hora_inicio": locacao.data_hora_inicio, "data_hora_fim": locacao.data_hora_fim,

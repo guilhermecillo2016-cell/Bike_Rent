@@ -38,6 +38,12 @@ class RepositorioLocacaoMemoria(memoria.ColecaoPorId, RepositorioLocacao):
         )
 
 
+    def list_by_usuario(self, usuario: Usuario, limite: int = 20, deslocamento: int = 0) -> list[Locacao]:
+        do_usuario = [l for l in self.list_all() if l.usuario_email == usuario.email]
+        do_usuario.sort(key=lambda l: (l.data_hora_inicio, l.id), reverse=True)
+        return do_usuario[deslocamento:deslocamento + limite]
+
+
 padrao = RepositorioLocacaoMemoria()
 
 
