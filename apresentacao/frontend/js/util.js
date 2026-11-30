@@ -225,6 +225,20 @@
     return estacao.bicicletas_disponiveis > 0 ? "ok" : "warn";
   }
 
+  /**
+   * Conferência do lote antes de enviar (o servidor confere de novo).
+   * Devolve o motivo para não enviar, ou "" se o lote pode ir.
+   */
+  function problemaDoLote(origemId, destinoId, quantidade, vagasDestino) {
+    if (!origemId || !destinoId) return "Escolha a estação de origem e a de destino.";
+    if (String(origemId) === String(destinoId)) return "A origem e o destino precisam ser estações diferentes.";
+    if (!quantidade) return "Marque ao menos uma bicicleta.";
+    if (vagasDestino != null && quantidade > vagasDestino) {
+      return `O destino tem ${plural(vagasDestino, "vaga livre", "vagas livres")} para ${plural(quantidade, "bicicleta", "bicicletas")}.`;
+    }
+    return "";
+  }
+
   return {
     moeda,
     duracao,
@@ -247,6 +261,7 @@
     contagemRegressiva,
     estacoesParaDevolver,
     tomDoPino,
+    problemaDoLote,
     STATUS_BICICLETA,
     STATUS_ESTACAO,
     STATUS_AVARIA,

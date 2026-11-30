@@ -159,3 +159,12 @@ test("tomDoPino", () => {
   assert.equal(U.tomDoPino({ status: "OPERACIONAL", bicicletas_disponiveis: 0 }), "warn");
   assert.equal(U.tomDoPino({ status: "BLOQUEADA", bicicletas_disponiveis: 3 }), "off");
 });
+
+test("problemaDoLote confere o lote antes de enviar", () => {
+  assert.equal(U.problemaDoLote(1, 2, 2, 5), "");
+  assert.equal(U.problemaDoLote(1, 2, 2, null), "");
+  assert.match(U.problemaDoLote(NaN, 2, 1, 5), /origem e a de destino/);
+  assert.match(U.problemaDoLote(1, "1", 1, 5), /diferentes/);
+  assert.match(U.problemaDoLote(1, 2, 0, 5), /ao menos uma/);
+  assert.equal(U.problemaDoLote(1, 2, 3, 1), "O destino tem 1 vaga livre para 3 bicicletas.");
+});
