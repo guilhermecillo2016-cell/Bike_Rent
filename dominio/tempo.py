@@ -6,12 +6,19 @@ vem de `agora()`, com fuso UTC; no banco as colunas são TIMESTAMPTZ.
 
 `como_utc` é usado na entrada: data/hora sem fuso (vinda da API ou de um
 relógio injetado em teste) é interpretada como UTC.
+
+Guardar é sempre em UTC. Quando a regra depende do dia ou da hora do
+calendário de quem usa o sistema (hora de pico, dia de um filtro, mês de
+validade do cartão), converte-se para FUSO_LOCAL (America/Sao_Paulo) com
+`no_fuso_local` / `hoje_local`. No Windows o zoneinfo precisa do pacote tzdata.
 """
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Callable, Optional
+from zoneinfo import ZoneInfo
 
 UTC = timezone.utc
+FUSO_LOCAL = ZoneInfo("America/Sao_Paulo")
 
 
 def agora() -> datetime:
@@ -32,3 +39,13 @@ def relogio_utc(relogio: Optional[Callable[[], datetime]] = None) -> Callable[[]
     """Relógio injetável (testes) que sempre devolve UTC; padrão `agora`."""
     fonte = relogio or agora
     return lambda: como_utc(fonte())
+
+
+def no_fuso_local(momento: datetime) -> datetime:
+    """O mesmo instante no horário de Brasília (sem fuso = UTC)."""
+    return como_utc(momento).astimezone(FUSO_LOCAL)
+
+
+def hoje_local(momento: Optional[datetime] = None) -> date:
+    """Dia do calendário de Brasília no instante dado (padrão: agora)."""
+    return no_fuso_local(momento or agora()).date()
