@@ -35,7 +35,16 @@ from dominio.usuario.schemas import (
 # ------------------------------------------------------------------
 # Configurações de segurança
 # ------------------------------------------------------------------
-SECRET_KEY = os.getenv("SECRET_KEY", "troque-esta-chave-por-uma-bem-secreta")
+SECRET_KEY_PADRAO = "troque-esta-chave-por-uma-bem-secreta"
+SECRET_KEY = os.getenv("SECRET_KEY", SECRET_KEY_PADRAO)
+
+# RNF-08 ([B13]): como o ADMIN_SECRET, avisa na inicialização quando a chave
+# que assina os tokens está com o valor padrão (qualquer um forjaria tokens).
+if SECRET_KEY == SECRET_KEY_PADRAO:
+    print(
+        "[AVISO] SECRET_KEY está usando o valor padrão. "
+        "Defina a variável de ambiente SECRET_KEY antes de usar em produção."
+    )
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60
 
