@@ -49,11 +49,31 @@ def to_public(locacao: Locacao) -> LocacaoPublic:
     )
 
 
+SEM_CARTAO = "Cadastre um cartão de crédito para alugar uma bicicleta"
+SO_DEBITO = (
+    "Para alugar é preciso um cartão de crédito: o cartão de débito não vale "
+    "para a corrida. Cadastre um cartão de crédito"
+)
+
+
+def _exigir_cartao_de_credito(usuario) -> None:
+    """RN-06: só aluga quem tem cartão de crédito (quem decide é o Usuario,
+    via PagamentoService.exigir_cartao_credito). 400 com a mensagem certa."""
+    try:
+        pagamento_service.exigir_cartao_credito(usuario.email)
+    except HTTPException:
+        raise HTTPException(
+            status_code=http.HTTP_400_BAD_REQUEST,
+            detail=SO_DEBITO if usuario.cartoes else SEM_CARTAO,
+        )
+
+
 def iniciar_locacao(usuario_email: str, qr_code: str) -> Locacao:
     """Inicia a corrida. Só cria a locação DEPOIS da trava confirmar.
 
     409 corrida já ativa / bicicleta sem estação ou estação inoperante;
-    400 sem cartão; 404 QR inexistente; BicicletaIndisponivel se inapta;
+    400 sem cartão de crédito (RN-06; quem só tem débito recebe a explicação);
+    404 QR inexistente; BicicletaIndisponivel se inapta;
     503 se a trava não abriu (nada é alterado).
     """
     usuario = usuario_service.obter_usuario(usuario_email)
@@ -64,11 +84,7 @@ def iniciar_locacao(usuario_email: str, qr_code: str) -> Locacao:
             detail="Você já tem uma corrida em andamento",
         )
 
-    if not pagamento_service.listar_cartoes(usuario_email):
-        raise HTTPException(
-            status_code=http.HTTP_400_BAD_REQUEST,
-            detail="Cadastre um cartão de crédito para alugar uma bicicleta",
-        )
+    _exigir_cartao_de_credito(usuario)  # antes da trava e da locação (RN-06)
 
     bicicleta = bicicleta_service.validar_qr(qr_code)  # 404 / BicicletaIndisponivel
 

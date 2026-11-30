@@ -387,6 +387,11 @@ def vincular_cartao(email_usuario: str, dados: CartaoCreate) -> Cartao:
     return PagamentoService().vincular_cartao(email_usuario, dados)
 
 
+def exigir_cartao_credito(email_usuario: str) -> Cartao:
+    """RN-06: o cartão de crédito do usuário, ou 400 se não houver."""
+    return PagamentoService().exigir_cartao_credito(email_usuario)
+
+
 def listar_cartoes(email_usuario: str) -> list[Cartao]:
     return PagamentoService().listar_cartoes(email_usuario)
 
