@@ -22,6 +22,9 @@ import os
 from dataclasses import dataclass
 from typing import Optional
 
+from dominio import consultas as consultas_dominio
+from dominio.consultas import ProvedorDeConsultas
+from servicos_tecnicos.banco_de_dados.consultas_memoria import ConsultasMemoria
 from servicos_tecnicos.banco_de_dados.repositorios import (
     RepositorioAuditoria,
     RepositorioAvaria,
@@ -52,6 +55,8 @@ class Repositorios:
     comprovante: RepositorioComprovante
     auditoria: RepositorioAuditoria
     redistribuicao: RepositorioRedistribuicao
+    # Atributos derivados do domínio ([A21]): quem responde as consultas.
+    consultas: ProvedorDeConsultas
 
 
 def repositorios_em_memoria() -> Repositorios:
@@ -83,6 +88,7 @@ def repositorios_em_memoria() -> Repositorios:
         comprovante=repository_comprovante.padrao,
         auditoria=repository_auditoria.padrao,
         redistribuicao=repository_redistribuicao.padrao,
+        consultas=_CONSULTAS_MEMORIA,
     )
 
 
@@ -106,6 +112,8 @@ def repositorios_postgres() -> Repositorios:
     return dataclasses.replace(repositorios_em_memoria(), **implementacoes())
 
 
+_CONSULTAS_MEMORIA = ConsultasMemoria()
+
 _atual: Optional[Repositorios] = None
 
 
@@ -117,6 +125,7 @@ def repositorios() -> Repositorios:
             _atual = repositorios_postgres()
         else:
             _atual = repositorios_em_memoria()
+        consultas_dominio.definir_provedor(_atual.consultas)
     return _atual
 
 
@@ -124,3 +133,10 @@ def definir_repositorios(conjunto: Optional[Repositorios]) -> None:
     """Troca o conjunto em uso; None volta ao padrão (conforme PERSISTENCIA)."""
     global _atual
     _atual = conjunto
+    consultas_dominio.definir_provedor(
+        conjunto.consultas if conjunto is not None else _CONSULTAS_MEMORIA
+    )
+
+
+# Objetos criados sem passar pela fábrica (testes) usam a memória por padrão.
+consultas_dominio.definir_provedor(_CONSULTAS_MEMORIA)
