@@ -19,8 +19,9 @@ def emitir(locacao: Locacao, pagamento=None) -> ComprovanteViagem:
     return repositorios().comprovante.create(locacao, pagamento)
 
 
-def _descrever_cartao(email: str, token) -> str:
-    for c in repositorios().cartao.list_cartoes(email):
+def _descrever_cartao(usuario, token) -> str:
+    """Cartão usado, entre os cartões do próprio usuário ([C15])."""
+    for c in usuario.cartoes:
         if c.token == token:
             tipo = "crédito" if c.tipo in ("credito", "CARTAO_CREDITO") else "débito"
             return f"{c.bandeira} {tipo} final {c.ultimos_digitos}"
@@ -32,7 +33,7 @@ def _metodo(locacao: Locacao, pagamento) -> str:
         return "Pago com pacote de minutos"
     if pagamento is None:
         return "Cobrança pendente"
-    cartao = _descrever_cartao(locacao.usuario_email, pagamento.token_cartao)
+    cartao = _descrever_cartao(locacao.usuario, pagamento.token_cartao)
     return f"Pacote de minutos + {cartao}" if locacao.minutos_pacote else cartao
 
 

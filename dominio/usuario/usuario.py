@@ -5,12 +5,15 @@ Classe `Usuario` do diagrama: ciclista, operador de campo ou administrador.
 """
 
 from datetime import datetime
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from dominio.tempo import agora as agora_utc, como_utc
 from servicos_tecnicos.banco_de_dados import memoria
-from servicos_tecnicos.banco_de_dados.enums import PapelUsuario
+from servicos_tecnicos.banco_de_dados.enums import PapelUsuario, TipoPagamento
 from servicos_tecnicos.seguranca import conferir_senha, gerar_hash
+
+if TYPE_CHECKING:
+    from dominio.pagamento.cartao import Cartao
 
 
 class Usuario:
@@ -20,6 +23,9 @@ class Usuario:
     Construtor do diagrama: Usuario(nome, email, cpf, papel). A senha não faz
     parte dele: entra por `definir_senha()` (ou, para quem já tem o hash
     pronto, pelo parâmetro opcional `senha_hash`).
+
+    `cartoes` é a única fonte dos cartões do usuário ([C15]), mantida por
+    `adicionar_cartao` / `remover_cartao` (mesmo padrão de Estacao.bicicletas).
     """
 
     def __init__(
@@ -43,6 +49,7 @@ class Usuario:
         self.senha_hash = senha_hash
         self.telefone = telefone
         self.endereco = endereco
+        self.cartoes: list["Cartao"] = []
 
     def __repr__(self) -> str:
         return f"Usuario(nome={self.nome!r}, email={self.email!r}, papel={self.papel!r})"
@@ -60,9 +67,22 @@ class Usuario:
     def get_papel(self) -> PapelUsuario:
         return self.papel
 
+    # --- Cartões (lista guardada, [C15]) --------------------------------
+    def adicionar_cartao(self, c: "Cartao") -> None:
+        """Vincula o cartão (idempotente: o mesmo objeto não entra duas vezes)."""
+        if not any(x is c for x in self.cartoes):
+            self.cartoes.append(c)
+
+    def remover_cartao(self, c: "Cartao") -> None:
+        self.cartoes[:] = [x for x in self.cartoes if x is not c]
+
+    def cartao_de_credito(self) -> Optional["Cartao"]:
+        """O cartão de crédito do usuário (o primeiro vinculado), ou None."""
+        return next((c for c in self.cartoes if c.tipo == TipoPagamento.CARTAO_CREDITO), None)
+
     def possui_cartao_valido(self) -> bool:
         """RN-06: tem ao menos um cartão de crédito vinculado."""
-        return any(c.tipo == "CARTAO_CREDITO" for c in memoria.cartoes.get(self.email, []))
+        return self.cartao_de_credito() is not None
 
     def tem_pacote_minutos_ativo(self, agora: Optional[datetime] = None) -> bool:
         """Tem pacote ativo, com saldo e dentro da validade."""

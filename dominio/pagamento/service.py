@@ -278,19 +278,33 @@ class PagamentoService:
         )
         if cartao.vencido(hoje_local(self.relogio())):
             raise _validade_recusada()
-        return self.cartao_repo.add_cartao(email_usuario, cartao)
+        usuario = self._usuario(email_usuario)
+        usuario.adicionar_cartao(cartao)  # a lista é do Usuario ([C15])
+        return self.cartao_repo.add_cartao(email_usuario, cartao)  # persiste
 
     def listar_cartoes(self, email_usuario: str) -> list[Cartao]:
-        return self.cartao_repo.list_cartoes(email_usuario)
+        return list(self._usuario(email_usuario).cartoes)
 
     def remover_cartao(self, email_usuario: str, token: str) -> bool:
         """Falso se não achou o cartão ou se ele não é do usuário; senão
         remove e devolve verdadeiro."""
-        cartao = self.cartao_repo.get_cartao(email_usuario, token)
-        if not cartao:
+        usuario = self._usuario(email_usuario)
+        cartao = next((c for c in usuario.cartoes if c.token == token), None)
+        if cartao is None:
             return False
+        usuario.remover_cartao(cartao)
         self.cartao_repo.remover_cartao(email_usuario, cartao)
         return True
+
+    def _usuario(self, email_usuario: str):
+        """O dono dos cartões (404 se não está cadastrado)."""
+        usuario = self.usuario_repo.get_by_email(email_usuario)
+        if usuario is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Usuário não encontrado",
+            )
+        return usuario
 
     # --- Validações ---------------------------------------------------
     @staticmethod

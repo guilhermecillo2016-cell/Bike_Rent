@@ -34,7 +34,7 @@ from dominio.tempo import UTC
 OPERADOR = Usuario("Olga", "op@x.com", papel=PapelUsuario.OPERADOR_CAMPO)
 
 COLECOES = (
-    "usuarios", "estacoes", "bicicletas", "locacoes", "cartoes", "pacotes",
+    "usuarios", "estacoes", "bicicletas", "locacoes", "pacotes",
     "avarias", "eventos_auditoria", "pagamentos", "comprovantes",
     "redistribuicoes", "redistribuicao_itens",
 )

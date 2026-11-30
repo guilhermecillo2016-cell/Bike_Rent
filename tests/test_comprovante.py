@@ -24,7 +24,7 @@ NUMERO = "4111111111111111"
 
 @pytest.fixture(autouse=True)
 def _limpa():
-    for d in (memoria.estacoes, memoria.bicicletas, memoria.locacoes, memoria.cartoes,
+    for d in (memoria.estacoes, memoria.bicicletas, memoria.locacoes,
               memoria.pacotes, memoria.pagamentos, memoria.comprovantes):
         d.clear()
     memoria.usuarios[EMAIL] = Usuario("Fulano", EMAIL)

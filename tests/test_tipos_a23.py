@@ -43,7 +43,7 @@ from servicos_tecnicos.iot.mock import ModoTrava, TravaInteligenteMock
 RAIZ = Path(__file__).resolve().parent.parent
 EMAIL = "cid@x.com"
 COLECOES = (
-    "usuarios", "estacoes", "bicicletas", "locacoes", "cartoes", "pacotes",
+    "usuarios", "estacoes", "bicicletas", "locacoes", "pacotes",
     "avarias", "eventos_auditoria", "pagamentos", "comprovantes",
     "redistribuicoes", "redistribuicao_itens",
 )
@@ -109,7 +109,7 @@ def test_id_mandado_na_requisicao_nao_tem_efeito():
         headers=auth,
     )
     assert r.status_code == 201, r.text
-    assert memoria.cartoes[EMAIL][0].id_cartao == 1
+    assert memoria.usuarios[EMAIL].cartoes[0].id_cartao == 1
 
 
 # --- 2. Cartao.validade como data ---------------------------------------------
@@ -130,7 +130,7 @@ def test_validade_e_date_no_dominio_e_mm_aa_na_api():
         headers=auth,
     )
     assert r.status_code == 201 and r.json()["validade"] == "02/28"
-    assert memoria.cartoes[EMAIL][0].validade == date(2028, 2, 29)  # último dia do mês
+    assert memoria.usuarios[EMAIL].cartoes[0].validade == date(2028, 2, 29)  # último dia do mês
     assert api.get("/webclient/pagamentos", headers=auth).json()[0]["validade"] == "02/28"
 
 
@@ -140,7 +140,7 @@ def test_cartao_vencido_ou_mes_invalido_continua_recusado(validade):
     with pytest.raises(Exception) as erro:
         pagamento_service.vincular_cartao(EMAIL, _cartao_create(validade))
     assert erro.value.status_code == 400
-    assert memoria.cartoes.get(EMAIL, []) == []
+    assert memoria.usuarios[EMAIL].cartoes == []
 
 
 def test_cartao_vale_ate_o_ultimo_dia_do_mes():

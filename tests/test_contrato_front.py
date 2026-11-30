@@ -20,7 +20,7 @@ from servicos_tecnicos.iot import definir_trava
 from servicos_tecnicos.iot.mock import ModoTrava, TravaInteligenteMock
 
 COLECOES = (
-    "usuarios", "estacoes", "bicicletas", "locacoes", "cartoes",
+    "usuarios", "estacoes", "bicicletas", "locacoes",
     "pacotes", "avarias", "eventos_auditoria", "pagamentos", "comprovantes",
     "redistribuicoes", "redistribuicao_itens",
 )

@@ -41,7 +41,7 @@ OP = "op@x.com"
 @pytest.fixture(autouse=True)
 def _limpa(monkeypatch):
     colecoes = (
-        memoria.estacoes, memoria.bicicletas, memoria.locacoes, memoria.cartoes,
+        memoria.estacoes, memoria.bicicletas, memoria.locacoes,
         memoria.pacotes, memoria.avarias, memoria.eventos_auditoria, memoria.usuarios,
         memoria.pagamentos, memoria.comprovantes,
     )

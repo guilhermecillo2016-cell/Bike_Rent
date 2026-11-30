@@ -26,7 +26,7 @@ EMAIL = "c@x.com"
 @pytest.fixture(autouse=True)
 def _limpa():
     for d in (memoria.estacoes, memoria.bicicletas, memoria.locacoes,
-              memoria.cartoes, memoria.pacotes, memoria.eventos_auditoria):
+              memoria.pacotes, memoria.eventos_auditoria):
         d.clear()
     memoria.usuarios[EMAIL] = Usuario("Fulano", EMAIL)
     definir_trava(TravaInteligenteMock(ModoTrava.SUCESSO))

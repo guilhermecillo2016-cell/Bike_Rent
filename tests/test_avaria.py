@@ -30,7 +30,7 @@ OP = "op@x.com"
 
 @pytest.fixture(autouse=True)
 def _limpa(monkeypatch):
-    for d in (memoria.estacoes, memoria.bicicletas, memoria.locacoes, memoria.cartoes,
+    for d in (memoria.estacoes, memoria.bicicletas, memoria.locacoes,
               memoria.pacotes, memoria.avarias, memoria.eventos_auditoria, memoria.usuarios):
         d.clear()
     memoria._contadores.clear()
