@@ -19,6 +19,7 @@ from servicos_tecnicos.banco_de_dados.enums import (
 from servicos_tecnicos.iot import definir_trava
 from servicos_tecnicos.iot.mock import ModoTrava, TravaInteligenteMock
 from dominio.tempo import agora
+from tests import dubles
 
 EMAIL = "c@x.com"
 
@@ -47,7 +48,7 @@ def cobrancas(monkeypatch):
 
     def falso(self, email, valor, locacao_id):
         chamadas.append(valor)
-        return SimpleNamespace(status=chamadas.status)
+        return dubles.pagamento_com_status(valor, chamadas.status)
 
     monkeypatch.setattr(pagamento_service.PagamentoService, "cobrar_corrida", falso)
     return chamadas

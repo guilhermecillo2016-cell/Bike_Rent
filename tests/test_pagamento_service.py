@@ -8,6 +8,7 @@ from dominio.pagamento.service import PagamentoService  # ajuste ao caminho real
 from servicos_tecnicos.banco_de_dados.enums import StatusPagamento, TipoPagamento
 from dominio.pagamento.pagamento import Pagamento
 from servicos_tecnicos.pagamentos.gateway import TOKEN_CARTAO_RECUSADO
+from tests import dubles
 
 EMAIL = "ana@exemplo.com"
 
@@ -46,7 +47,7 @@ class FakeLocacaoRepo:
         self.ids = set(ids)
 
     def get_by_id(self, locacao_id):
-        return SimpleNamespace(id_locacao=locacao_id) if locacao_id in self.ids else None
+        return dubles.locacao(locacao_id) if locacao_id in self.ids else None
 
 
 class FakePacoteRepo:
@@ -54,7 +55,7 @@ class FakePacoteRepo:
         self.ids = set(ids)
 
     def get_by_id(self, pacote_id):
-        return SimpleNamespace(id_pacote=pacote_id) if pacote_id in self.ids else None
+        return dubles.pacote(pacote_id) if pacote_id in self.ids else None
 
 
 class GatewaySpy:

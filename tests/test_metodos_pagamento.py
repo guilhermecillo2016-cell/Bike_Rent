@@ -27,6 +27,7 @@ from dominio.pagamento.pagamento import Pagamento
 from dominio.pagamento.service import PagamentoService
 from servicos_tecnicos.banco_de_dados.enums import StatusPagamento, TipoPagamento
 from servicos_tecnicos.pagamentos.gateway import TOKEN_CARTAO_RECUSADO
+from tests import dubles
 
 EMAIL = "ana@exemplo.com"
 CREDITO = TipoPagamento.CARTAO_CREDITO
@@ -86,7 +87,7 @@ class FakeIdRepo:
         self.campo = campo
 
     def get_by_id(self, id_):
-        return SimpleNamespace(**{self.campo: id_})
+        return {"id_locacao": dubles.locacao, "id_pacote": dubles.pacote}[self.campo](id_)
 
 
 def cartao(token):

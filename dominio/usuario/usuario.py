@@ -7,12 +7,14 @@ Classe `Usuario` do diagrama: ciclista, operador de campo ou administrador.
 from datetime import datetime
 from typing import TYPE_CHECKING, Optional
 
+from dominio import consultas
 from dominio.tempo import agora as agora_utc, como_utc
-from servicos_tecnicos.banco_de_dados import memoria
 from servicos_tecnicos.banco_de_dados.enums import PapelUsuario, TipoPagamento
 from servicos_tecnicos.seguranca import conferir_senha, gerar_hash
 
 if TYPE_CHECKING:
+    from dominio.consultas import ColecaoConsultavel
+    from dominio.pacote.pacote_minutos import PacoteMinutos
     from dominio.pagamento.cartao import Cartao
 
 
@@ -26,6 +28,8 @@ class Usuario:
 
     `cartoes` é a única fonte dos cartões do usuário ([C15]), mantida por
     `adicionar_cartao` / `remover_cartao` (mesmo padrão de Estacao.bicicletas).
+    `pacotes` é preenchida pelo construtor de PacoteMinutos ([A21]).
+    `/locacoes`, `/reportes_avaria` e `/redistribuicoes` são derivados.
     """
 
     def __init__(
@@ -50,6 +54,7 @@ class Usuario:
         self.telefone = telefone
         self.endereco = endereco
         self.cartoes: list["Cartao"] = []
+        self.pacotes: list["PacoteMinutos"] = []
 
     def __repr__(self) -> str:
         return f"Usuario(nome={self.nome!r}, email={self.email!r}, papel={self.papel!r})"
@@ -84,13 +89,31 @@ class Usuario:
         """RN-06: tem ao menos um cartão de crédito vinculado."""
         return self.cartao_de_credito() is not None
 
+    def _registrar_pacote(self, pacote: "PacoteMinutos") -> None:
+        """Chamado pelo construtor de PacoteMinutos (idempotente)."""
+        if not any(p is pacote for p in self.pacotes):
+            self.pacotes.append(pacote)
+
     def tem_pacote_minutos_ativo(self, agora: Optional[datetime] = None) -> bool:
         """Tem pacote ativo, com saldo e dentro da validade."""
         agora = como_utc(agora) or agora_utc()
         return any(
-            p.usuario_email == self.email
-            and p.ativo
-            and p.minutos_restantes > 0
-            and p.data_validade > agora
-            for p in memoria.pacotes.values()
+            p.ativo and p.minutos_restantes > 0 and p.data_validade > agora
+            for p in self.pacotes
         )
+
+    @property
+    def locacoes(self) -> "ColecaoConsultavel":
+        """/locacoes (derivado): corridas do usuário."""
+        return consultas.colecao(self, "Usuario.locacoes")
+
+    @property
+    def reportes_avaria(self) -> "ColecaoConsultavel":
+        """/reportes_avaria (derivado): avarias que o usuário reportou."""
+        return consultas.colecao(self, "Usuario.reportes_avaria")
+
+    @property
+    def redistribuicoes(self) -> "ColecaoConsultavel":
+        """/redistribuicoes (derivado): redistribuições feitas pelo usuário como operador."""
+        return consultas.colecao(self, "Usuario.redistribuicoes")
+

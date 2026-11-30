@@ -23,6 +23,7 @@ from servicos_tecnicos.banco_de_dados.models import UsuarioORM
 from dominio.usuario.usuario import Usuario
 from servicos_tecnicos.iot import definir_trava
 from servicos_tecnicos.iot.mock import ModoTrava, TravaInteligenteMock
+from tests import dubles
 
 EMAIL = "c@x.com"
 OP = "op@x.com"
@@ -38,7 +39,7 @@ def _limpa(monkeypatch):
     definir_trava(TravaInteligenteMock(ModoTrava.SUCESSO))
     monkeypatch.setattr(
         pagamento_service.PagamentoService, "cobrar_corrida",
-        lambda self, email, valor, locacao_id: SimpleNamespace(status=StatusPagamento.APROVADO),
+        lambda self, email, valor, locacao_id: dubles.pagamento_com_status(valor, StatusPagamento.APROVADO),
     )
     yield
     definir_trava(None)

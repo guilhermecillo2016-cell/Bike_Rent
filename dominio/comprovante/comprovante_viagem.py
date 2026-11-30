@@ -37,6 +37,10 @@ class ComprovanteViagem:
         self.data_emissao = agora()
         self.resumo_trajeto = f"{locacao.estacao_origem.nome} → {locacao.estacao_destino.nome}"
         self.tarifa_aplicada = dinheiro(locacao.valor_total or 0)
+        # Entra nas listas da locação e do pagamento ([A21]).
+        locacao._registrar_comprovante(self)
+        if pagamento is not None:
+            pagamento._registrar_comprovante(self)
 
     def __repr__(self) -> str:
         return (

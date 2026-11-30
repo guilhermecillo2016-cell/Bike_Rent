@@ -6,11 +6,13 @@ Classe `Estacao` do diagrama. É a dona da associação com as bicicletas.
 
 from typing import TYPE_CHECKING, Optional
 
+from dominio import consultas
 from dominio.erros import ConflitoDeRegra
 from dominio.geolocalizacao.geolocalizacao import Geolocalizacao
 from servicos_tecnicos.banco_de_dados.enums import StatusEstacao
 
 if TYPE_CHECKING:
+    from dominio.consultas import ColecaoConsultavel
     from dominio.bicicleta.bicicleta import Bicicleta
 
 
@@ -50,6 +52,26 @@ class Estacao:
     @property
     def id(self) -> int:
         return self.id_estacao
+
+    @property
+    def locacoes_origem(self) -> "ColecaoConsultavel":
+        """/locacoes_origem (derivado): corridas que começaram aqui."""
+        return consultas.colecao(self, "Estacao.locacoes_origem")
+
+    @property
+    def locacoes_destino(self) -> "ColecaoConsultavel":
+        """/locacoes_destino (derivado): corridas que terminaram aqui."""
+        return consultas.colecao(self, "Estacao.locacoes_destino")
+
+    @property
+    def redistribuicoes_origem(self) -> "ColecaoConsultavel":
+        """/redistribuicoes_origem (derivado): redistribuições que saíram daqui."""
+        return consultas.colecao(self, "Estacao.redistribuicoes_origem")
+
+    @property
+    def redistribuicoes_destino(self) -> "ColecaoConsultavel":
+        """/redistribuicoes_destino (derivado): redistribuições que chegaram aqui."""
+        return consultas.colecao(self, "Estacao.redistribuicoes_destino")
 
     @property
     def latitude(self) -> Optional[float]:

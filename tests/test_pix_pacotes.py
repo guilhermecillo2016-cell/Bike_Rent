@@ -43,6 +43,10 @@ class PacoteFalso:
         self.ativo = False
         self.pagamentos = []
 
+    def _registrar_pagamento(self, pagamento):
+        if not any(p is pagamento for p in self.pagamentos):
+            self.pagamentos.append(pagamento)
+
     def ativar(self):
         self.ativo = True
         self.minutos_restantes = self.minutos_totais
@@ -92,8 +96,6 @@ class FakePagamentoRepo:
             id_pagamento=len(self.itens) + 1,
         )
         self.itens[pagamento.id] = pagamento
-        if pacote is not None:
-            pacote.pagamentos.append(pagamento)
         return pagamento
 
     def get_by_id(self, pagamento_id):
