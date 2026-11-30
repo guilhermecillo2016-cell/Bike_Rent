@@ -219,6 +219,18 @@
       });
   }
 
+  /**
+   * Atalho "Escanear QR" da barra superior (RNF-01): com corrida em andamento
+   * leva à tela da corrida; já escaneando, só mostra o leitor; senão abre a
+   * câmera.
+   */
+  function acaoAtalhoQr(visao, temCorridaAtiva) {
+    const emCorrida = ["destravando", "corrida", "devolucao", "confirmando"];
+    if (temCorridaAtiva || emCorrida.includes(visao)) return "ir-para-corrida";
+    if (visao === "escaneando") return "continuar";
+    return "abrir-camera";
+  }
+
   /** Classe do pino do mapa conforme a disponibilidade da estação. */
   function tomDoPino(estacao) {
     if (estacao.status !== "OPERACIONAL") return "off";
@@ -261,6 +273,7 @@
     contagemRegressiva,
     estacoesParaDevolver,
     tomDoPino,
+    acaoAtalhoQr,
     problemaDoLote,
     STATUS_BICICLETA,
     STATUS_ESTACAO,
