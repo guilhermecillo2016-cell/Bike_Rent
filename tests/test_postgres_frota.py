@@ -41,7 +41,7 @@ from servicos_tecnicos.banco_de_dados.enums import (
 from servicos_tecnicos.banco_de_dados.postgres.repositorios import implementacoes
 
 TABELAS_A = ("redistribuicao_item", "redistribuicao_frota", "evento_auditoria",
-             "bicicleta", "estacao")
+             "bicicleta", "estacao", "pagamento", "pacote_minutos", "cartao", "usuario")
 OPERADOR = Usuario("Olga", "olga@x.com", papel=PapelUsuario.OPERADOR_CAMPO)
 
 
@@ -62,9 +62,9 @@ def pg(banco_teste):
     _limpar_banco(banco_teste)
     memoria.usuarios.clear()
     memoria._contadores.clear()
-    OPERADOR.id_usuario = None
-    fabrica.repositorios_em_memoria().usuario.salvar(OPERADOR)  # ganha id_usuario
     repos = _usar_postgres()
+    OPERADOR.id_usuario = None
+    repos.usuario.salvar(OPERADOR)  # USUARIO no PostgreSQL ([C16]): ganha id_usuario
     yield repos
     fabrica.definir_repositorios(None)
     memoria.usuarios.clear()
@@ -148,6 +148,7 @@ def test_chaves_como_no_pdf(banco_teste):
         ("redistribuicao_frota", ("estacao_destino_id",), "estacao"),
         ("redistribuicao_item", ("redistribuicao_id",), "redistribuicao_frota"),
         ("redistribuicao_item", ("bicicleta_id",), "bicicleta"),
+        ("redistribuicao_frota", ("operador_id",), "usuario"),  # desde a [C16]
     }
 
 
@@ -277,7 +278,7 @@ def test_redistribuicao_gravada_com_um_item_por_bicicleta(pg, banco_teste):
 
     repos = _recarregar()
     [salva] = repos.redistribuicao.list_all()
-    assert salva.operador is OPERADOR and salva.data_hora == r.data_hora
+    assert salva.operador.email == OPERADOR.email and salva.data_hora == r.data_hora
     assert (salva.estacao_origem.id, salva.estacao_destino.id) == (origem.id, destino.id)
     assert [b.id for b in salva.bicicletas] == [b1.id, b2.id]
     assert [b.id for b in repos.estacao.get_by_id(destino.id).bicicletas] == [b1.id, b2.id]
