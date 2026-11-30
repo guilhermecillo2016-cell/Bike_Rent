@@ -107,10 +107,13 @@ def test_duas_transferencias_simultaneas_para_uma_vaga_so_uma_passa(pg, banco_te
     repos_b = dataclasses.replace(base, **implementacoes())
     repos_b.estacao.get_by_id(destino.id)  # B já viu o destino vazio (cópia que vai ficar velha)
 
-    # A segura os bloqueios por um tempo, depois de conferir e antes do commit.
+    # A segura os bloqueios por um tempo, depois de conferir e antes do commit,
+    # e avisa quando já está com eles (B só começa depois disso).
     salvar_original = repos_a.estacao.salvar
+    a_bloqueou = threading.Event()
 
     def salvar_devagar(estacao):
+        a_bloqueou.set()
         time.sleep(0.6)
         return salvar_original(estacao)
 
@@ -128,7 +131,7 @@ def test_duas_transferencias_simultaneas_para_uma_vaga_so_uma_passa(pg, banco_te
     a = threading.Thread(target=transferir, args=("A", repos_a, b1))
     b = threading.Thread(target=transferir, args=("B", repos_b, b2))
     a.start()
-    time.sleep(0.2)  # B chega enquanto A ainda segura o destino
+    assert a_bloqueou.wait(10)  # B chega enquanto A ainda segura o destino
     b.start()
     a.join(10)
     b.join(10)
