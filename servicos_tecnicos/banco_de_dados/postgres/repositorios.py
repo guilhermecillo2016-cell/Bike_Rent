@@ -11,6 +11,9 @@ from servicos_tecnicos.banco_de_dados.postgres.consultas import ConsultasPostgre
 from servicos_tecnicos.banco_de_dados.postgres.repositorio_auditoria import (
     RepositorioAuditoriaPostgres,
 )
+from servicos_tecnicos.banco_de_dados.postgres.repositorio_relatorio import (
+    RepositorioRelatorioPostgres,
+)
 from servicos_tecnicos.banco_de_dados.postgres.repositorio_redistribuicao import (
     RepositorioRedistribuicaoPostgres,
 )
@@ -55,5 +58,6 @@ def implementacoes() -> dict:
         "locacao": locacao,
         "comprovante": RepositorioComprovantePostgres(locacao),
         "avaria": avaria,
+        "relatorio": RepositorioRelatorioPostgres(),
         "consultas": ConsultasPostgres(redistribuicao, ConsultasMemoria(), locacao, avaria),
     }

@@ -194,6 +194,10 @@ Index(
     postgresql_where=locacao.c.data_hora_fim.is_(None),
 )
 
+# Consultas agregadas do relatório ([A19])
+Index("ix_locacao_periodo_estacao", locacao.c.data_hora_inicio, locacao.c.estacao_origem_id)
+Index("ix_pagamento_data_hora", pagamento.c.data_hora)
+
 # ComprovanteViagem -> COMPROVANTE_VIAGEM (Locacao.comprovante: um por
 # locação, FK única; Pagamento.comprovantes: FK opcional)
 comprovante_viagem = Table(
