@@ -14,6 +14,11 @@ Regras de filtro:
   nenhuma estação (some do filtro); avaria conta pela estação atual da
   bicicleta; na ociosidade, a frota é a das bicicletas que estão hoje na
   estação.
+- status de manutenção da frota ([C17], RN-11): retrato do momento, sem
+  filtro de período. `frota_por_status` conta as bicicletas por status (todas,
+  ou só as que estão na estação filtrada: bicicleta em uso não tem estação e
+  fica de fora do filtro); `avarias_pendentes` conta as avarias PENDENTE (de
+  bicicletas que estão na estação filtrada, se houver filtro).
 """
 
 from collections import Counter
@@ -26,6 +31,7 @@ from dominio.dinheiro import ZERO, dinheiro
 from dominio.estacao import service as estacao_service
 from dominio.relatorio.schemas import HorarioPico, RelatorioAnalitico
 from dominio.tempo import agora, hoje_local, no_fuso_local
+from servicos_tecnicos.banco_de_dados.enums import StatusAvaria, StatusBicicleta
 from servicos_tecnicos.banco_de_dados.fabrica import repositorios
 from servicos_tecnicos.banco_de_dados.enums import StatusPagamento
 
@@ -82,6 +88,12 @@ def _horarios_pico(locacoes) -> list[HorarioPico]:
     return picos
 
 
+def _frota_por_status(bicicletas) -> dict[str, int]:
+    """Quantas bicicletas em cada status (todos os status aparecem)."""
+    contagem = Counter(b.status for b in bicicletas)
+    return {str(s): contagem.get(s, 0) for s in StatusBicicleta}
+
+
 def _estacao_da_bicicleta(bicicleta_id: int) -> Optional[int]:
     bicicleta = repositorios().bicicleta.get_by_id(bicicleta_id)
     return bicicleta.estacao_id if bicicleta else None
@@ -129,6 +141,12 @@ def gerar_relatorio(
     ]
     indice = round(len(avarias) / len(locacoes), 4) if locacoes else 0.0
 
+    pendentes = [
+        a for a in repositorios().avaria.list_all()
+        if a.status == StatusAvaria.PENDENTE
+        and (estacao_id is None or _estacao_da_bicicleta(a.bicicleta_id) == estacao_id)
+    ]
+
     return RelatorioAnalitico(
         data_geracao=agora(),
         inicio=inicio,
@@ -144,4 +162,6 @@ def gerar_relatorio(
         total_avarias=len(avarias),
         indice_quebras=indice,
         horarios_pico=_horarios_pico(locacoes),
+        frota_por_status=_frota_por_status(bicicletas),
+        avarias_pendentes=len(pendentes),
     )
