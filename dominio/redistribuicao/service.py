@@ -29,21 +29,25 @@ class RedistribuicaoService:
     def redistribuir(self, operador, estacao_origem_id: int, estacao_destino_id: int,
                      bicicleta_ids: list[int]) -> RedistribuicaoFrota:
         """404 se alguma estação ou bicicleta não existe; 400/409 conforme a
-        regra violada. Nada é movido se qualquer conferência falhar."""
-        redistribuicao = RedistribuicaoFrota(
-            operador,
-            self._estacao(estacao_origem_id),
-            self._estacao(estacao_destino_id),
-        )
-        for bicicleta_id in bicicleta_ids:
-            redistribuicao.adicionarBicicleta(self._bicicleta(bicicleta_id))
-        redistribuicao.executarTransferencia()
+        regra violada. Tudo ou nada ([A18]): conferir, mover e gravar
+        acontecem numa única transação; se algo falhar, nada fica gravado."""
+        with self.repos.redistribuicao.transacao(
+            [estacao_origem_id, estacao_destino_id], bicicleta_ids
+        ):
+            redistribuicao = RedistribuicaoFrota(
+                operador,
+                self._estacao(estacao_origem_id),
+                self._estacao(estacao_destino_id),
+            )
+            for bicicleta_id in bicicleta_ids:
+                redistribuicao.adicionarBicicleta(self._bicicleta(bicicleta_id))
+            redistribuicao.executarTransferencia()
 
-        self.repos.estacao.salvar(redistribuicao.estacao_origem)
-        self.repos.estacao.salvar(redistribuicao.estacao_destino)
-        for bicicleta in redistribuicao.bicicletas:
-            self.repos.bicicleta.salvar(bicicleta)
-        return self.repos.redistribuicao.salvar(redistribuicao)
+            self.repos.estacao.salvar(redistribuicao.estacao_origem)
+            self.repos.estacao.salvar(redistribuicao.estacao_destino)
+            for bicicleta in redistribuicao.bicicletas:
+                self.repos.bicicleta.salvar(bicicleta)
+            return self.repos.redistribuicao.salvar(redistribuicao)
 
     def listar(self) -> list[RedistribuicaoFrota]:
         """Histórico, mais recentes primeiro."""
