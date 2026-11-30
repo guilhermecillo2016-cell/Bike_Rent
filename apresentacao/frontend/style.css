@@ -421,3 +421,8 @@ dialog::backdrop{background:rgba(18,33,59,0.55);}
 @media (prefers-reduced-motion: reduce){
   *{transition:none !important; animation:none !important;}
 }
+
+/* Movimentar bicicletas: lista de bicicletas para marcar */
+.lote-bicicletas{display:flex; flex-wrap:wrap; gap:8px;}
+.lote-bicicletas label{display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border:1.5px solid var(--line); border-radius:var(--radius); cursor:pointer; font-weight:500;}
+.lote-bicicletas input{width:auto; margin:0;}
